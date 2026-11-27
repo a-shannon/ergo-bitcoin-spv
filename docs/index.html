@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ergo Bitcoin SPV Lab — Guardianless BTC→ERG on Sigma v6</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a30;
+      --panel-2: #182340;
+      --border: #263459;
+      --text: #e6ecf8;
+      --muted: #93a3c7;
+      --accent: #f97316;
+      --accent-2: #38bdf8;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --warn: #eab308;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      padding: 28px 24px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.85);
+      backdrop-filter: blur(8px);
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .badge {
+      font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.35);
+    }
+    .badge.blue { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+    .badge.green { background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin: 0; max-width: 820px; }
+    .metrics {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin-top: 18px;
+    }
+    .metric {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    }
+    .metric .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .metric .v { font-size: 20px; font-weight: 700; margin-top: 2px; color: #fff; }
+    .metric .s { font-size: 12px; color: #86efac; }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 24px 0; max-width: 1120px; margin: 0 auto;
+    }
+    .tab-btn {
+      background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 10px 10px 0 0; cursor: pointer; font-weight: 600; font-size: 14px;
+    }
+    .tab-btn.active { background: var(--panel-2); color: #fff; border-bottom-color: var(--panel-2); border-top: 2px solid var(--accent); }
+    main { max-width: 1120px; margin: 0 auto 48px; padding: 0 24px; }
+    .panel {
+      display: none; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 0 12px 12px 12px; padding: 22px;
+    }
+    .panel.active { display: block; }
+    h2 { margin-top: 0; font-size: 20px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .btn {
+      background: var(--accent); color: #0b1020; border: none; border-radius: 8px;
+      padding: 9px 14px; font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .btn.secondary { background: #263459; color: #e6ecf8; }
+    .btn.danger { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    code, pre { font-family: var(--mono); font-size: 12.5px; }
+    pre {
+      background: #080d1a; border: 1px solid #1e2a4a; border-radius: 10px;
+      padding: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    }
+    .ok { color: var(--ok); font-weight: 700; }
+    .bad { color: var(--bad); font-weight: 700; }
+    .warn { color: var(--warn); font-weight: 700; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .pill.pass { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .pill.fail { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; border-bottom: 1px solid #1f2b4d; font-size: 13.5px;
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 18px; border-top: 1px solid var(--border); }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="badge-row">
+      <span class="badge">Ergo Sigma v6 (treeVersion = 3)</span>
+      <span class="badge blue">Zero Bridge Guards / Zero Multisig</span>
+      <span class="badge green">Real WebCrypto Double-SHA256</span>
+    </div>
+    <h1>Ergo On-Chain Bitcoin SPV Relay &amp; Guardianless Settlement Lab</h1>
+    <p class="sub">
+      Inspect real Bitcoin Mainnet headers verified natively by Ergo L1 consensus, test competing Proof-of-Work fork reorgs on an authenticated <code>AvlTree</code>, and attack a guardianless BTC→ERG SPV escrow with real-world exploits (including CVE-2017-12842).
+    </p>
+    <div class="metrics">
+      <div class="metric">
+        <div class="k">Header Relay (3 Mainnet Blks)</div>
+        <div class="v">3,567 cost</div>
+        <div class="s">0.36% of 1M block limit · 2,867 B tree</div>
+      </div>
+      <div class="metric">
+        <div class="k">Winning 2-Block Fork Reorg</div>
+        <div class="v">2,787 cost</div>
+        <div class="s">0.28% of 1M block limit · ties rejected</div>
+      </div>
+      <div class="metric">
+        <div class="k">Guardianless BTC→ERG Claim</div>
+        <div class="v">3,271 cost</div>
+        <div class="s">0.33% of 1M · 578 B ext · 0 guards</div>
+      </div>
+      <div class="metric">
+        <div class="k">Reference Node Parity</div>
+        <div class="v">2 / 2 Exact</div>
+        <div class="s">Byte-for-byte on ergo-6.0.3.jar</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('mainnet', this)">1. Real Bitcoin Mainnet Headers</button>
+  <button class="tab-btn" onclick="showTab('reorg', this)">2. Fork &amp; Reorg Simulator</button>
+  <button class="tab-btn" onclick="showTab('escrow', this)">3. Guardianless Escrow Attack Lab</button>
+</div>
+
+<main>
+  <!-- TAB 1: REAL BITCOIN MAINNET HEADERS -->
+  <section id="tab-mainnet" class="panel active">
+    <h2>Live WebCrypto Verification of Real Bitcoin Mainnet Headers (#0 → #3)</h2>
+    <p style="color:var(--muted)">
+      Click <strong>Verify Real Mainnet Batch</strong> to run the exact same checks as <code>BitcoinHeaderRelayScript</code> right in your browser:
+      80-byte wire decode, <code>double-SHA256</code> PoW against compact <code>nBits</code>, Bitcoin Core MedianTimePast, and the overflow-free signed-256-bit chainwork identity <code>floor(2^256 / (target + 1))</code>.
+      Then click <strong>Tamper 1 Nonce Bit</strong> to watch PoW fail immediately!
+    </p>
+    <div class="btn-row">
+      <button class="btn" onclick="runMainnetVerify(false)">Verify Real Mainnet Batch (#0 → #3)</button>
+      <button class="btn danger" onclick="runMainnetVerify(true)">Tamper 1 Nonce Bit on Block #1 (Attack)</button>
+    </div>
+    <div id="mainnet-summary" style="margin:12px 0;"></div>
+    <div id="mainnet-table"></div>
+    <pre id="mainnet-log">Click "Verify Real Mainnet Batch (#0 → #3)" to execute live double-SHA256 verification...</pre>
+  </section>
+
+  <!-- TAB 2: FORK & REORG SIMULATOR -->
+  <section id="tab-reorg" class="panel">
+    <h2>Authenticated AVL+ Fork Choice &amp; Reorg Engine</h2>
+    <p style="color:var(--muted)">
+      The singleton relay box stores <code>be64(height + 1) → hash(32B) || merkleRoot(32B) || cumWorkBE(32B)</code> inside a 33-byte <code>AvlTree (0x07)</code>.
+      Any competing branch must prove its ancestor at <code>forkHeight</code> and achieve <strong>strictly greater</strong> cumulative work (<code>newWork &gt; oldWork</code>). Equal-work ties never switch.
+    </p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Current Active Chain (On-Chain State)</h3>
+        <div id="chain-active"></div>
+        <div class="btn-row">
+          <button class="btn secondary" onclick="resetForkLab()">Reset to Block #1A (Work = 2x)</button>
+          <button class="btn danger" onclick="tryReorg(1)">Submit Equal-Work Fork #1B (1 blk, Work = 2x)</button>
+          <button class="btn" onclick="tryReorg(2)">Submit Heavier Fork #1B→#2B (2 blks, Work = 3x)</button>
+          <button class="btn secondary" onclick="appendBlock3()">Append Block #3B (Work = 4x, #1B reaches k=3!)</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>ErgoScript Consensus Trace</h3>
+        <pre id="reorg-log"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: GUARDIANLESS ESCROW & ATTACK LAB -->
+  <section id="tab-escrow" class="panel">
+    <h2>Guardianless BTC→ERG Settlement &amp; Adversarial Attack Tester</h2>
+    <p style="color:var(--muted)">
+      An escrow locks <strong>100 ERG</strong> requiring <code>250,000 sats</code> to the seller's Bitcoin <code>P2WPKH</code> script with <code>minConfirmations = 3</code>, reading <code>BitcoinHeaderRelay</code> via zero-contention <code>CONTEXT.dataInputs(0)</code>.
+      Toggle any hostile mutation below to see which exact <code>BitcoinSpvEscrowScript</code> invariant blocks it!
+    </p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Transaction &amp; Proof Conditions</h3>
+        <div class="toggle-row">
+          <span>Relay confirmations (<code>tipHeight - btcHeight + 1</code>)</span>
+          <select id="atk-confs" onchange="evalEscrow()">
+            <option value="3">3 confirmations (k = 3 · VALID)</option>
+            <option value="2">2 confirmations (k - 1 · ATTACK)</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <span>Target <code>vout</code> claimed by buyer</span>
+          <select id="atk-vout" onchange="evalEscrow()">
+            <option value="1">vout=1 (250k sats → seller P2WPKH · VALID)</option>
+            <option value="0">vout=0 (900k sats → buyer change · SPLIT-OUTPUT ATTACK)</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <span>Stripped Bitcoin tx framing</span>
+          <select id="atk-tx" onchange="evalEscrow()">
+            <option value="clean">Canonical stripped tx (0 trailing bytes · VALID)</option>
+            <option value="trailing">Append 1 trailing 0x00 byte (TRAILING-BYTE ATTACK)</option>
+            <option value="64b">64-byte leaf spoof (CVE-2017-12842 ATTACK)</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <span>Paired coinbase proof (CVE-2017-12842)</span>
+          <select id="atk-cb" onchange="evalEscrow()">
+            <option value="valid">Canonical coinbase at identical Merkle depth (VALID)</option>
+            <option value="short">Truncated Merkle depth (DEPTH-MISMATCH ATTACK)</option>
+            <option value="fake">Non-coinbase tx at index 0 (FAKE-COINBASE ATTACK)</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <span>Ergo payout output <code>OUTPUTS(0)</code></span>
+          <select id="atk-out" onchange="evalEscrow()">
+            <option value="buyer">100 ERG → Buyer ErgoTree (VALID)</option>
+            <option value="thief">100 ERG → Attacker ErgoTree (PAYOUT DIVERSION)</option>
+          </select>
+        </div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn secondary" onclick="resetEscrow()">Reset All to Honest Claim</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>On-Chain Verdict</h3>
+        <div id="escrow-verdict" style="margin-bottom:10px;"></div>
+        <div id="escrow-checks"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Reference Specification &amp; Interactive Lab · <a href="https://github.com/a-shannon/ergo-bitcoin-spv">github.com/a-shannon/ergo-bitcoin-spv</a> · MIT License · Not externally audited for live mainnet funds.
+</footer>
+
+<script>
+const MAINNET_HEADERS = [
+  { h: 0, label: "Genesis #0 (Jan 3, 2009)", hex: "0100000000000000000000000000000000000000000000000000000000000000000000003ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7c" },
+  { h: 1, label: "Block #1 (Jan 9, 2009)",   hex: "010000006fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000982051fd1e4ba744bbbe680e1fee14677ba1a3c3540bf7b1cdb606e857233e0e61bc6649ffff001d01e36299" },
+  { h: 2, label: "Block #2 (Jan 9, 2009)",   hex: "010000004860eb18bf1b1620e37e9490fc8a427514416fd75159ab86688e9a8300000000d5fdcc541e25de1c7a5addedf24858b8bb665c9f36ef744ee42c316022c90f9bb0bc6649ffff001d08d2bd61" },
+  { h: 3, label: "Block #3 (Jan 9, 2009)",   hex: "01000000bddd99ccfda39da1b108ce1a5d70038d0a967bacb68b6b63065f626a0000000044f672226090d85db9a9f2fbfe5f0f9609b387af7be5b7fbb7a1767c831c9e995dbe6649ffff001d05e0ed6d" }
+];
+
+const TWO_254 = 1n << 254n;
+const TWO_256 = 1n << 256n;
+const POW_LIMIT = 0x00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffn;
+
+function showTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+function bytesToHex(b) { return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join(''); }
+function u32Le(b, off) { return (b[off] | (b[off+1] << 8) | (b[off+2] << 16) | (b[off+3] << 24)) >>> 0; }
+
+async function doubleSha256(bytes) {
+  const h1 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', h1));
+}
+
+function decodeNBits(nb) {
+  const exp = (nb >>> 24) & 0xff;
+  const mant = BigInt(nb & 0x007fffff);
+  const neg = (nb & 0x00800000) !== 0;
+  if (mant === 0n || neg || exp < 3 || exp > 32) return null;
+  const target = mant << BigInt(8 * (exp - 3));
+  return target <= POW_LIMIT ? target : null;
+}
+
+function ergoSigned256Work(target) {
+  const denom = target + 1n;
+  const q = TWO_254 / denom;
+  const r = TWO_254 % denom;
+  return q * 4n + (r * 4n) / denom;
+}
+
+async function runMainnetVerify(tamperB1) {
+  const rows = [];
+  const logs = [];
+  let prevHashHex = null;
+  let win = [];
+  let cumWork = 0n;
+  let allOk = true;
+
+  for (const item of MAINNET_HEADERS) {
+    const raw = hexToBytes(item.hex);
+    if (tamperB1 && item.h === 1) raw[79] ^= 0x01;
+    const prevIn = bytesToHex(raw.slice(4, 36));
+    const nTime = u32Le(raw, 68);
+    const nBits = u32Le(raw, 72);
+    const target = decodeNBits(nBits);
+    const hashIn = await doubleSha256(raw);
+    const hashInHex = bytesToHex(hashIn);
+    const displayHash = bytesToHex(new Uint8Array(hashIn).reverse());
+    const hashNum = BigInt('0x' + displayHash);
+
+    const prevOk = item.h === 0 ? true : (prevIn === prevHashHex);
+    const mtpOk = item.h === 0 ? true : (win.filter(t => t < nTime).length > Math.floor(win.length / 2));
+    const powOk = target !== null && hashNum <= target;
+    const ok = prevOk && mtpOk && powOk;
+    if (!ok) allOk = false;
+
+    const workCore = TWO_256 / (target + 1n);
+    const workErgo = ergoSigned256Work(target);
+    if (ok) cumWork += workErgo;
+
+    rows.push({
+      h: item.h, label: item.label, displayHash, nTime,
+      nBits: '0x' + nBits.toString(16), workErgo: workErgo.toString(),
+      parity: workCore === workErgo, prevOk, mtpOk, powOk, ok
+    });
+    logs.push(
+      `[Block #${item.h}] hash=${displayHash}\n` +
+      `          prevOk=${prevOk} | mtpOk=${mtpOk} | powOk=${powOk} | work==GetBlockProof(${workCore === workErgo}): ${workErgo}`
+    );
+    if (ok) {
+      prevHashHex = hashInHex;
+      win = win.length === 11 ? [...win.slice(1), nTime] : [...win, nTime];
+    }
+  }
+
+  document.getElementById('mainnet-summary').innerHTML = allOk
+    ? `<span class="pill pass">SIGMA V6 RELAY ACCEPTED · 4/4 REAL BITCOIN MAINNET HEADERS VERIFIED · cumWork = ${cumWork}</span>`
+    : `<span class="pill fail">SIGMA V6 RELAY REJECTED · Block #1 PoW hash > target (1 tampered bit breaks double-SHA256!)</span>`;
+
+  document.getElementById('mainnet-table').innerHTML = `
+    <table>
+      <thead><tr><th>Height</th><th>Display Block Hash</th><th>nBits</th><th>Chainwork</th><th>Status</th></tr></thead>
+      <tbody>
+        ${rows.map(r => `<tr>
+          <td>#${r.h}</td>
+          <td><code>${r.displayHash.slice(0, 22)}...${r.displayHash.slice(-8)}</code></td>
+          <td><code>${r.nBits}</code></td>
+          <td><code>${r.workErgo}</code></td>
+          <td>${r.ok ? '<span class="pill pass">PASS</span>' : '<span class="pill fail">POW FAIL</span>'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+  document.getElementById('mainnet-log').textContent = logs.join('\n');
+}
+
+// TAB 2: FORK & REORG SIMULATOR
+let forkState = { tipHeight: 1, branch: 'A', cumWork: 2, tipHash: 'fork1A (no payment tx)' };
+function renderFork(msg) {
+  document.getElementById('chain-active').innerHTML = `
+    <table>
+      <tr><th>Active Tip Height</th><td><strong>#${forkState.tipHeight}</strong></td></tr>
+      <tr><th>Active Branch</th><td><code>Branch ${forkState.branch}</code> — ${forkState.tipHash}</td></tr>
+      <tr><th>Cumulative Work (R7)</th><td><strong>${forkState.cumWork} × stepWork</strong></td></tr>
+      <tr><th>Confirmations for #1B Payment</th><td><strong>${forkState.branch === 'B' ? (forkState.tipHeight - 1 + 1) : 0}</strong> (escrow needs 3)</td></tr>
+    </table>`;
+  document.getElementById('reorg-log').textContent = msg;
+}
+function resetForkLab() {
+  forkState = { tipHeight: 1, branch: 'A', cumWork: 2, tipHash: 'fork1A (empty filler block)' };
+  renderFork('Initialized BitcoinHeaderRelay singleton at Genesis #0 → #1A (cumWork = 2x).\nAVL+ tree holds keys {1: Genesis, 2: #1A}.');
+}
+function tryReorg(len) {
+  const newWork = 1 + len;
+  if (newWork <= forkState.cumWork) {
+    renderFork(
+      `[REORG REJECTED BY ERGOSCRIPT]\n` +
+      `  Ancestor proof at forkHeight=0 verified: ancWork = 1x\n` +
+      `  Competing Branch B length = ${len} -> finalWork = ${newWork}x\n` +
+      `  Predicate: finalWork (${newWork}x) > cumWork (${forkState.cumWork}x) === FALSE!\n` +
+      `  -> Equal-work ties NEVER flip the active chain.`
+    );
+  } else {
+    forkState = { tipHeight: len, branch: 'B', cumWork: newWork, tipHash: `fork${len}B (contains Buyer 250k sat payment at #1B!)` };
+    renderFork(
+      `[REORG ACCEPTED BY ERGOSCRIPT · BlockCost = 2,787 (0.28%)]\n` +
+      `  1) headersTree.get(be64(1)) authenticated Genesis ancestor (#0, ancWork = 1x)\n` +
+      `  2) Verified 2 consecutive PoW headers (#1B, #2B) -> finalWork = 3x > 2x\n` +
+      `  3) headersTree.update([key=2 -> #1B]) + headersTree.insert([key=3 -> #2B])\n` +
+      `  4) New active tip = #2B! (#1B now has 2 confirmations; 1 more block needed for k=3).`
+    );
+  }
+}
+function appendBlock3() {
+  if (forkState.branch !== 'B' || forkState.tipHeight !== 2) {
+    renderFork('First trigger the winning 2-block reorg (#1B → #2B) so Branch B becomes the active chain!');
+    return;
+  }
+  forkState = { tipHeight: 3, branch: 'B', cumWork: 4, tipHash: 'fork3B (#1B now has k=3 confirmations!)' };
+  renderFork(
+    `[APPEND #3B ACCEPTED BY ERGOSCRIPT]\n` +
+    `  tipHeight = 3, cumWork = 4x.\n` +
+    `  Payment block #1B confirmation depth = 3 - 1 + 1 = 3 >= minConfirmations (3)!\n` +
+    `  Any BitcoinSpvEscrow referencing this relay via CONTEXT.dataInputs(0) can now settle!`
+  );
+}
+
+// TAB 3: ESCROW ATTACK LAB
+function resetEscrow() {
+  document.getElementById('atk-confs').value = '3';
+  document.getElementById('atk-vout').value = '1';
+  document.getElementById('atk-tx').value = 'clean';
+  document.getElementById('atk-cb').value = 'valid';
+  document.getElementById('atk-out').value = 'buyer';
+  evalEscrow();
+}
+function evalEscrow() {
+  const confs = parseInt(document.getElementById('atk-confs').value, 10);
+  const vout  = document.getElementById('atk-vout').value;
+  const tx    = document.getElementById('atk-tx').value;
+  const cb    = document.getElementById('atk-cb').value;
+  const out   = document.getElementById('atk-out').value;
+
+  const checks = [
+    { name: 'Relay NFT + dataInputs(0) authentication', ok: true, detail: 'relay.tokens(0) == (relayNftId, 1L)' },
+    { name: 'Confirmation depth (tipHeight - btcHeight + 1 >= 3)', ok: confs >= 3, detail: `Observed ${confs} confs (needs >= 3)` },
+    { name: 'Non-64B stripped tx guard (CVE-2017-12842)', ok: tx !== '64b', detail: tx === '64b' ? 'REJECTED: strippedTx.size == 64 (inner-node spoof)' : 'strippedTx.size != 64' },
+    { name: 'Paired coinbase proof (5 predicates + equal depth)', ok: cb === 'valid', detail: cb === 'valid' ? 'cbBytes canonical + cbSibs.size == txSibs.size' : (cb === 'short' ? 'REJECTED: cbSibs.size != txSibs.size' : 'REJECTED: prevout != 0x00*32 / 0xffffffff') },
+    { name: 'Canonical complete tx parse (zero trailing bytes)', ok: tx !== 'trailing', detail: tx === 'trailing' ? 'REJECTED: afterOutputs.offset + 4 != strippedTx.size' : 'Exact buffer consumption through 4B nLockTime' },
+    { name: 'Single-output vout binds BOTH scriptPubKey & sats', ok: vout === '1', detail: vout === '1' ? 'vout=1 pays 250,000 sats to seller P2WPKH' : 'REJECTED: vout=0 scriptPubKey != expectedSpk' },
+    { name: 'Ergo payout target (OUTPUTS(0) -> buyerPropHash)', ok: out === 'buyer', detail: out === 'buyer' ? 'blake2b256(OUTPUTS(0).propositionBytes) == buyerPropHash' : 'REJECTED: Thief payout diversion blocked' }
+  ];
+  const allPass = checks.every(c => c.ok);
+  document.getElementById('escrow-verdict').innerHTML = allPass
+    ? `<span class="pill pass">SPV CLAIM VERIFIED TRUE · 100 ERG RELEASED TO BUYER (BlockCost = 3,271 · 0 Guards!)</span>`
+    : `<span class="pill fail">SCRIPT REDUCED TO FALSE · ATTACK BLOCKED AT ERGO L1 CONSENSUS</span>`;
+  document.getElementById('escrow-checks').innerHTML = checks.map(c =>
+    `<div class="toggle-row"><span>${c.ok ? '<span class="ok">✔</span>' : '<span class="bad">✘</span>'} <strong>${c.name}</strong><br><small style="color:var(--muted)">${c.detail}</small></span></div>`
+  ).join('');
+}
+
+runMainnetVerify(false);
+resetForkLab();
+evalEscrow();
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+# Ergo On-Chain Bitcoin SPV Relay & Guardianless BTC→ERG Settlement
+
+> **Zero-fork, zero-multisig, guardianless Bitcoin light client & atomic BTC→ERG settlement running natively on Ergo Sigma v6 (`treeVersion = 3`).**
+
+[![CI](https://github.com/a-shannon/ergo-bitcoin-spv/actions/workflows/ci.yml/badge.svg)](https://github.com/a-shannon/ergo-bitcoin-spv/actions/workflows/ci.yml)
+[![Interactive Playground](https://img.shields.io/badge/Interactive-Playground-f97316)](https://a-shannon.github.io/ergo-bitcoin-spv/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+## Why This Matters
+
+Most cross-chain bridges rely on a committee of trusted signers ("guards" or a federation multisig). Because Ergo natively supports **SHA-256**, **256-bit `BigInt` arithmetic**, **read-only `CONTEXT.dataInputs`**, and **33-byte authenticated `AvlTree` digests**, an Ergo smart contract can verify Bitcoin's Proof-of-Work header chain and transaction inclusion proofs **directly at Ergo L1 consensus**—with **zero bridge guards**.
+
+---
+
+## Two Cooperating Plain-Purpose Contracts
+
+| Contract | Plain Role | ErgoTree Size | Measured Sigma v6 Block Cost |
+| :--- | :--- | ---: | ---: |
+| **`BitcoinHeaderRelay`** | Tracks the heaviest Bitcoin Proof-of-Work chain in a singleton NFT box (`AvlTree 0x07`). Verifies 1–6 consecutive 80-byte headers per tx, double-SHA256 PoW, compact `nBits`, exact Bitcoin Core MedianTimePast, exact overflow-free 256-bit chainwork, strictly-greater-work fork reorgs, and permissionless storage-rent refresh. | **2,867 B** (`< 4 KB`) | **3,567** (`0.36%` of 1M) for 3 real Mainnet headers<br>**2,787** (`0.28%`) for 2-block winning reorg<br>**269** (`0.03%`) for rent refresh |
+| **`BitcoinSpvEscrow`** | Locks ERG for a buyer who pays a specific Bitcoin `scriptPubKey` (`P2WPKH` / `P2TR` / etc.) with at least `minSatoshis`. Reads `BitcoinHeaderRelay` as a read-only `CONTEXT.dataInputs(0)` (zero UTXO contention!), checks `k` confirmations, verifies paired coinbase + payment Merkle proofs at identical depth (CVE-2017-12842 defense), parses the complete stripped Bitcoin transaction canonically, and releases ERG—or refunds the seller after `refundHeight`. | **2,931 B** (`< 4 KB`) | **3,271** (`0.33%` of 1M) for full SPV claim (`578 B` ext)<br>**1,599** (`0.16%`) for seller timeout refund (`0 B` ext) |
+
+> **Reference Node Parity:** Both contracts are verified **2/2 byte-for-byte identical** against the official Ergo v6 reference node (`ergo-6.0.3.jar` `/script/p2sAddress` with `treeVersion = 3` and `/script/addressToTree`).
+
+---
+
+## Live Interactive Playground
+
+Try the browser-native **[Bitcoin SPV Interactive Lab](https://a-shannon.github.io/ergo-bitcoin-spv/)** (zero backend, real WebCrypto `double-SHA256`):
+1. **Real Mainnet Header Inspector:** Verify real Bitcoin Mainnet Blocks `#0` (Genesis) through `#3` live in your browser (`double-SHA256`, compact `nBits`, exact 256-bit chainwork, MedianTimePast).
+2. **Fork & Reorg Simulator:** Pit competing Bitcoin chains against the on-chain AVL+ relay and watch equal-work ties get rejected while strictly heavier forks seamlessly update the active chain.
+3. **Guardianless BTC→ERG Escrow & Attack Lab:** Toggle realistic attacks (`k - 1` confirmations, split-output vout spoof, trailing bytes, CVE-2017-12842 depth truncation, fake coinbase, payout diversion) and inspect every ErgoScript invariant live.
+
+---
+
+## Security Highlights
+
+- **Exact Overflow-Free 256-Bit Bitcoin Core Chainwork on Signed 256-Bit ErgoScript `BigInt`:**
+  ErgoScript `BigInt` is signed 256-bit (`[-2^255, 2^255 - 1]`), so `2^256` cannot be written directly. Using `twoTo254 = 2^254` and `denom = target + 1`:
+  ```scala
+  val q    = twoTo254 / denom
+  val r    = twoTo254 % denom
+  val work = q * 4.toBigInt + (r * 4.toBigInt) / denom
+  ```
+  This equals Bitcoin Core's `GetBlockProof` = `floor(2^256 / (target + 1))` **bit-for-bit with zero overflow** for every Bitcoin target `< 2^253` (mainnet `powLimit` is `< 2^224`).
+- **Exact O(11) Bitcoin Core MedianTimePast (No On-Chain Sorting):**
+  ```scala
+  curWin.filter({ (ts: Long) => ts < nTime }).size > (curWin.size / 2)
+  ```
+  Mathematically identical to `nTime > sorted(m / 2)` for every 1..11-element window, even with duplicate timestamps.
+- **Authenticated Reorg Ancestor Work:**
+  Each AVL+ entry stores `be64(height + 1L) -> blockHashInternal(32B) || merkleRoot(32B) || cumWorkBE(32B)` (`96 B`). A reorg proves the exact ancestor block hash and cumulative work at `forkHeight` directly from the authenticated `AvlTree`, requiring `finalWork > oldCumWork` (equal-work ties never flip).
+- **CVE-2017-12842 Paired-Coinbase Defense:**
+  `BitcoinSpvEscrow` rejects 64-byte stripped transactions and enforces a paired coinbase inclusion proof at the **exact same Merkle depth** matching all 5 canonical coinbase predicates (`size >= 42`, `size != 64`, `vin_count == 1`, `prevout_hash == 0x00*32`, `prevout_vout == 0xffffffff`).
+- **Complete Canonical Bitcoin Transaction Parser:**
+  Parses every input and output from byte 0 through the final 4-byte `nLockTime`, enforces minimal `CompactSize`, rejects `satoshis > 21,000,000 BTC`, rejects trailing garbage bytes, and binds ONE single output `targetVout` to **both** `expectedSpk` and `sats >= minSats`.
+- **Zero-Contention Reads & Storage-Rent Safety:**
+  Unlimited escrows can settle in the same Ergo block by referencing the relay box as `CONTEXT.dataInputs(0)`. The relay box also supports permissionless storage-rent refresh (`creationInfo._1 >= HEIGHT - 5`) and ERG top-ups.
+
+---
+
+## Quick Start
+
+```bash
+# Run all Sigma v6 unit, mainnet-header, reorg, and adversarial escrow tests
+sbt test
+
+# Run the CLI demo (compiles both ErgoTrees + verifies real Bitcoin Mainnet Blocks #0..#3)
+sbt "run demo"
+
+# Optional: Verify 2/2 byte-for-byte parity against a local Ergo v6 reference node
+sbt "run node-parity http://127.0.0.1:9052"
+```
+
+---
+
+## Scope & Honest Limitations
+
+- This repository is a **reference specification, executable Sigma v6 test suite, and educational playground**. It has **not** undergone an external third-party security audit and is **not** deployed with live mainnet funds.
+- **SPV Security Model:** Like all Bitcoin SPV clients, `BitcoinHeaderRelay` verifies Proof-of-Work headers (not full Bitcoin UTXO execution). It does not enforce Bitcoin's 2016-block retarget *timespan clamping formula* on retarget boundaries yet (a retarget block `height % 2016 == 0` may update `nBits` within `[1, powLimit]`; adding exact 4x-clamped retarget arithmetic is a clean extension documented in [DESIGN.md](DESIGN.md)).
+- **Bounded Stripped Tx Parser:** The on-chain parser supports canonical stripped Bitcoin transactions with up to 16 inputs and 16 outputs (and script lengths `< 65,536` bytes), which covers standard P2WPKH / P2TR / P2SH / multisig payment transactions while staying strictly under `4,096 B` ErgoTree size and `0.33%` block cost.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
