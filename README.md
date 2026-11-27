@@ -33,6 +33,17 @@ Not just local simulations — a real guardianless **`BitcoinHeaderRelay` (`2,86
 | **SPV-2** | **Verify Real BTC Mainnet Blocks `#1`, `#2`, `#3` (Permissionless)** | `#670,421` | **`3,567` (`0.36%`)** | **`0 B`** | [`5e99f88e…5a9cd1bb`](https://testnet.ergoplatform.com/en/transactions/5e99f88e1fdef99f91472868aca29741e8c0b5a1f7b7e4ee6696ec225a9cd1bb) |
 | **SPV-3** | **EIP-39 Anti-Backdating Relay Top-Up (`+0.10 tERG`)** | `#670,421` | **`254` (`0.03%`)** | **`0 B`** | [`cbc8c07a…c37de220`](https://testnet.ergoplatform.com/en/transactions/cbc8c07a7ef35413693be4932dc2244aeb3c523c442e27a3824bd880c37de220) |
 
+### Historic Block `#670,503` Proof — First Bitcoin Transaction in History (Satoshi → Hal Finney, Block `#170`) Verified & Settled on Ergo L1 via `CONTEXT.dataInputs(0)`!
+
+A guardianless **`BitcoinSpvEscrow` (`2,931 B`)** reading a live **`BitcoinHeaderRelay` (`4a4627aa…aaa8`, anchored at `#169` → `#170` → `#171` → `#172`, 3 real PoW confirmations)** via `CONTEXT.dataInputs(0)` verified **Satoshi Nakamoto → Hal Finney (`10 BTC`, Jan 12 2009, txid `f4184fc5…9e16`, paired coinbase `b1fea524…5082`, CVE-2017-12842 depth check, full stripped-tx parsing)** and settled with **`proofBytes = 0 B` (0 bridge guards, 0 multisig!)**:
+
+| Step | Action | Mined Block | Sigma v6 Cost | Escrow / Relay Proof | Ergo Testnet TxId |
+| :--- | :--- | :---: | ---: | :---: | :--- |
+| **HAL-1** | Mint Relay @ **Real BTC Mainnet `#169`** + Lock Hal Finney SPV Escrow (10 BTC, 3 confs) | `#670,503` | `403` (`0.04%`) | `56 B` (mint) | [`bb12ab90…edbeca97`](https://testnet.ergoplatform.com/en/transactions/bb12ab9031a825be71a2beb9393f3447ba2c567f5ff1f7bb51fdfb04edbeca97) |
+| **HAL-2** | **Verify Real BTC Mainnet `#170`, `#171`, `#172` (exact 11-block MTP `#159..#169`)** | `#670,503` | **`3,686` (`0.37%`)** | **`0 B`** | [`d6c940b1…cbbdaa0e`](https://testnet.ergoplatform.com/en/transactions/d6c940b185f57c10c766fb6a69bf5b87c5646cb63b13b0e5c3ad931ecbbdaa0e) |
+| **HAL-3** | **★ Guardianless SPV Escrow Claim (`CONTEXT.dataInputs(0)` · Satoshi→Hal Finney `#170`!)** | `#670,503` | **`3,247` (`0.32%`)** | **`0 B`** | [`b01ab531…60402ef4a`](https://testnet.ergoplatform.com/en/transactions/b01ab531af5d710d1402daa6901ad450929366bcf0cecbb52848d9460402ef4a) |
+| **HAL-NEG** | **Live Split-Output Attack (`vout=1`, Satoshi's 40 BTC change, wrong scriptPubKey)** | Rejected | Blocked | **`HTTP 400`** | Live `ergo-6.1.3` node rejected (`Scripts of all transaction inputs should pass verification`) |
+
 ---
 
 ## Live Interactive Playground
