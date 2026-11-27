@@ -16,5 +16,6 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: 'sbt'
+      - uses: sbt/setup-sbt@v1
       - name: Run Sigma v6 Scala tests and CLI demo
         run: sbt "test" "run demo"
