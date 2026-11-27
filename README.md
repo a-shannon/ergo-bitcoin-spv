@@ -23,6 +23,18 @@ Most cross-chain bridges rely on a committee of trusted signers ("guards" or a f
 
 ---
 
+## Live On-Chain Ergo Testnet Proofs (Mined & Confirmed in Block `#670,421`!)
+
+Not just local simulations — a real guardianless **`BitcoinHeaderRelay` (`2,867 B` ErgoTree, Singleton NFT `1a9a4440a66e9d4c599ecb1d5adc12aba5d9047f09e978425edb47e171b28571`)** verified **real Bitcoin Mainnet Blocks `#0` → `#1` → `#2` → `#3`** (double-SHA256 PoW, exact 256-bit Bitcoin Core chainwork, MedianTimePast, and `AvlTree 0x07` insertion) live on Ergo Testnet Block `#670,421` with **`proofBytes = 0 B` (ZERO bridge guards, ZERO signatures on the relay box!)**:
+
+| Step | Action | Mined Block | Sigma v6 Cost | Relay Proof | Ergo Testnet TxId |
+| :--- | :--- | :---: | ---: | :---: | :--- |
+| **SPV-1** | Mint Singleton Relay NFT @ **Real BTC Mainnet Genesis `#0`** | `#670,421` | `403` (`0.04%`) | `56 B` (mint) | [`3e714003…29c7b4e1`](https://testnet.ergoplatform.com/en/transactions/3e714003525b31ad91a78cff0b88302dce3972ed2a57e4ca247a3b9129c7b4e1) |
+| **SPV-2** | **Verify Real BTC Mainnet Blocks `#1`, `#2`, `#3` (Permissionless)** | `#670,421` | **`3,567` (`0.36%`)** | **`0 B`** | [`5e99f88e…5a9cd1bb`](https://testnet.ergoplatform.com/en/transactions/5e99f88e1fdef99f91472868aca29741e8c0b5a1f7b7e4ee6696ec225a9cd1bb) |
+| **SPV-3** | **EIP-39 Anti-Backdating Relay Top-Up (`+0.10 tERG`)** | `#670,421` | **`254` (`0.03%`)** | **`0 B`** | [`cbc8c07a…c37de220`](https://testnet.ergoplatform.com/en/transactions/cbc8c07a7ef35413693be4932dc2244aeb3c523c442e27a3824bd880c37de220) |
+
+---
+
 ## Live Interactive Playground
 
 Try the browser-native **[Bitcoin SPV Interactive Lab](https://a-shannon.github.io/ergo-bitcoin-spv/)** (zero backend, real WebCrypto `double-SHA256`):
