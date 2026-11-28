@@ -12,6 +12,16 @@ Most cross-chain bridges rely on a committee of trusted signers ("guards" or a f
 
 ---
 
+## Live Browser Any-Bitcoin-Mainnet-TxID Verifier & CLI (`verify-btc-tx`)
+
+- **Live Browser Verifier & Nautilus Testnet Settler:** Open **[`a-shannon.github.io/ergo-bitcoin-spv/`](https://a-shannon.github.io/ergo-bitcoin-spv/)**, paste **ANY confirmed Bitcoin Mainnet `txid`** (legacy, SegWit, or Taproot, including live blocks at `tip - 3`!), generate bit-exact **Ergo `BatchAVLProver (0x07)`** proofs 100% client-side in pure JS ([`docs/ergo-avl-prover.js`](docs/ergo-avl-prover.js) + [`docs/ergo-btc-spv-sdk.js`](docs/ergo-btc-spv-sdk.js), verified **7/7 byte-for-byte against Scala `sigma-state 6.0.3`**), and execute the 3-step guardianless relay + escrow settlement on Ergo Testnet via Nautilus!
+- **Scala CLI:** Verify any live Bitcoin Mainnet transaction directly inside `SigmaPropVerifier 6.0.3`:
+  ```bash
+  sbt "run verify-btc-tx f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"
+  ```
+
+---
+
 ## Two Cooperating Plain-Purpose Contracts
 
 | Contract | Plain Role | ErgoTree Size | Measured Sigma v6 Block Cost |

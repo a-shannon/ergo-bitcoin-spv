@@ -66,6 +66,79 @@ object BitcoinWire {
     b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
   }
 
+  /**
+    * Read Bitcoin CompactSize varint at `offset`, returning `(value, nextOffset)`.
+    */
+  def readCompactSize(bytes: Array[Byte], offset: Int): (Long, Int) = {
+    val first = bytes(offset) & 0xff
+    if (first < 0xfd) (first.toLong, offset + 1)
+    else if (first == 0xfd) {
+      val v = (bytes(offset + 1) & 0xffL) | ((bytes(offset + 2) & 0xffL) << 8)
+      (v, offset + 3)
+    } else if (first == 0xfe) {
+      (readU32Le(bytes, offset + 1), offset + 5)
+    } else {
+      val lo = readU32Le(bytes, offset + 1)
+      val hi = readU32Le(bytes, offset + 5)
+      (lo | (hi << 32), offset + 9)
+    }
+  }
+
+  /**
+    * Strip BIP-141 SegWit marker/flag and witness stacks from any serialized Bitcoin transaction,
+    * returning the canonical stripped tx bytes whose `doubleSha256` equals the consensus `txid`!
+    * Legacy (non-SegWit) transactions are returned unchanged.
+    */
+  def stripSegWitWitness(rawTx: Array[Byte]): Array[Byte] = {
+    require(rawTx.length >= 10, s"Bitcoin tx too short: ${rawTx.length}")
+    val isSegWit = (rawTx(4) & 0xff) == 0x00 && (rawTx(5) & 0xff) == 0x01
+    if (!isSegWit) return rawTx.clone()
+
+    val out = ArrayBuffer.empty[Byte]
+    out ++= java.util.Arrays.copyOfRange(rawTx, 0, 4) // nVersion
+    var off = 6
+    val (inCnt, afterInCnt) = readCompactSize(rawTx, off)
+    out ++= java.util.Arrays.copyOfRange(rawTx, off, afterInCnt)
+    off = afterInCnt
+    var i = 0L
+    while (i < inCnt) {
+      val start = off
+      off += 36 // prevTxid(32) + prevVout(4)
+      val (sLen, afterSLen) = readCompactSize(rawTx, off)
+      off = afterSLen + sLen.toInt + 4 // scriptSig + nSequence
+      out ++= java.util.Arrays.copyOfRange(rawTx, start, off)
+      i += 1L
+    }
+    val (outCnt, afterOutCnt) = readCompactSize(rawTx, off)
+    out ++= java.util.Arrays.copyOfRange(rawTx, off, afterOutCnt)
+    off = afterOutCnt
+    var j = 0L
+    while (j < outCnt) {
+      val start = off
+      off += 8 // satoshis
+      val (spkLen, afterSpkLen) = readCompactSize(rawTx, off)
+      off = afterSpkLen + spkLen.toInt
+      out ++= java.util.Arrays.copyOfRange(rawTx, start, off)
+      j += 1L
+    }
+    // Skip witness stacks (1 stack per input)
+    var w = 0L
+    while (w < inCnt) {
+      val (itemCnt, afterItemCnt) = readCompactSize(rawTx, off)
+      off = afterItemCnt
+      var k = 0L
+      while (k < itemCnt) {
+        val (itemLen, afterItemLen) = readCompactSize(rawTx, off)
+        off = afterItemLen + itemLen.toInt
+        k += 1L
+      }
+      w += 1L
+    }
+    require(off + 4 == rawTx.length, s"Malformed SegWit tx: expected lockTime at $off, len=${rawTx.length}")
+    out ++= java.util.Arrays.copyOfRange(rawTx, off, off + 4) // nLockTime
+    out.toArray
+  }
+
   def encodeCompactSize(n: Long): Array[Byte] = {
     require(n >= 0L, s"Negative CompactSize: $n")
     if (n < 0xfdL) Array(n.toByte)

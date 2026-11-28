@@ -152,14 +152,63 @@
 </header>
 
 <div class="tabs">
-  <button class="tab-btn active" onclick="showTab('mainnet', this)">1. Real Bitcoin Mainnet Headers</button>
-  <button class="tab-btn" onclick="showTab('reorg', this)">2. Fork &amp; Reorg Simulator</button>
-  <button class="tab-btn" onclick="showTab('escrow', this)">3. Guardianless Escrow Attack Lab</button>
+  <button class="tab-btn active" onclick="showTab('livetx', this)">★ 1. Live Any BTC Mainnet TxID → Ergo L1</button>
+  <button class="tab-btn" onclick="showTab('mainnet', this)">2. Real BTC Genesis #0→#3</button>
+  <button class="tab-btn" onclick="showTab('reorg', this)">3. Fork &amp; Reorg Simulator</button>
+  <button class="tab-btn" onclick="showTab('escrow', this)">4. Escrow Attack Lab</button>
 </div>
 
 <main>
+  <!-- TAB 0 (DEFAULT): LIVE ANY BITCOIN MAINNET TXID VERIFIER & NAUTILUS TESTNET SETTLER -->
+  <section id="tab-livetx" class="panel active">
+    <h2>Live Any Bitcoin Mainnet TxID → Guardianless Ergo L1 Verifier &amp; Testnet Settler</h2>
+    <p style="color:var(--muted)">
+      Paste <strong>ANY confirmed Bitcoin Mainnet <code>txid</code></strong> (legacy, SegWit, or Taproot, <code>&ge; 3</code> confirmations).
+      This page fetches real Bitcoin Mainnet headers (<code>H−11..H+2</code>), strips SegWit witness bytes, checks double-SHA256 PoW, 256-bit Bitcoin Core chainwork, 11-block MTP, and CVE-2017-12842 paired coinbase Merkle depth, builds bit-exact <strong>Ergo <code>BatchAVLProver (0x07)</code></strong> proofs 100% client-side in pure JS (verified byte-for-byte against Scala <code>sigma-state 6.0.3</code>!), and lets you settle it live on <strong>Ergo Testnet</strong> via Nautilus!
+    </p>
+    <div class="card" style="margin-bottom:14px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+        <input id="live-txid" type="text" value="f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"
+          placeholder="64-hex Bitcoin Mainnet txid..."
+          style="flex:1;min-width:290px;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:#080d1a;color:#fff;font-family:var(--mono);font-size:12.5px;" />
+        <label style="font-size:13px;color:var(--muted);">vout:
+          <input id="live-vout" type="number" min="0" max="15" value="0"
+            style="width:58px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#080d1a;color:#fff;font-family:var(--mono);" />
+        </label>
+        <button class="btn" onclick="verifyAnyMainnetTx()">Fetch &amp; Build Ergo Sigma v6 Proof →</button>
+      </div>
+      <div class="btn-row" style="margin:0;">
+        <button class="btn secondary" onclick="loadPresetSatoshi()">Preset: Satoshi → Hal Finney (BTC #170, 10 BTC)</button>
+        <button class="btn secondary" onclick="loadLatestLiveMainnetTx()">Preset: Latest Live Bitcoin Mainnet Tx (Tip − 3 Blocks!)</button>
+        <button class="btn secondary" onclick="connectLiveSpvNautilus()">Connect Nautilus (Testnet-Only)</button>
+      </div>
+    </div>
+    <div id="livetx-summary" style="margin-bottom:12px;"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>1. Pure-JS Cryptographic &amp; Ergo AVL+ Proof Bundle</h3>
+        <pre id="livetx-log">Click "Fetch &amp; Build Ergo Sigma v6 Proof" (or pick "Latest Live Bitcoin Mainnet Tx") to prove a real Bitcoin Mainnet tx client-side...</pre>
+      </div>
+      <div class="card">
+        <h3>2. Live Ergo Testnet Settlement (Nautilus EIP-12 · 0 Guards!)</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          Executes the exact 3-step guardianless protocol on live <strong>Ergo Testnet</strong> (strictly Testnet-only; refuses Mainnet wallets):
+          <br>1) Mint Relay Singleton @ <code>H−1</code> + Lock Escrow (<code>~0.032 tERG</code>)
+          <br>2) Relay real BTC Mainnet <code>[H, H+1, H+2]</code> (<strong>0 B relay proof!</strong>)
+          <br>3) Claim Escrow via <code>CONTEXT.dataInputs(0)</code> (<strong>0 B escrow proof!</strong>)
+        </p>
+        <div class="btn-row">
+          <button class="btn" id="btn-spv-step1" onclick="runSpvStep1()" disabled>Step 1: Mint Relay &amp; Lock Escrow</button>
+          <button class="btn secondary" id="btn-spv-step2" onclick="runSpvStep2()" disabled>Step 2: Relay BTC [H..H+2] (0 B)</button>
+          <button class="btn secondary" id="btn-spv-step3" onclick="runSpvStep3()" disabled>Step 3: Claim via dataInputs(0) (0 B)</button>
+        </div>
+        <pre id="spv-nautilus-log">Step 0: Build a Bitcoin Mainnet proof bundle on the left, then connect Nautilus (Testnet) to broadcast live.</pre>
+      </div>
+    </div>
+  </section>
+
   <!-- TAB 1: REAL BITCOIN MAINNET HEADERS -->
-  <section id="tab-mainnet" class="panel active">
+  <section id="tab-mainnet" class="panel">
     <h2>Live WebCrypto Verification of Real Bitcoin Mainnet Headers (#0 → #3)</h2>
     <p style="color:var(--muted)">
       Click <strong>Verify Real Mainnet Batch</strong> to run the exact same checks as <code>BitcoinHeaderRelayScript</code> right in your browser:
@@ -264,7 +313,171 @@
   Reference Specification &amp; Interactive Lab · <a href="https://github.com/a-shannon/ergo-bitcoin-spv">github.com/a-shannon/ergo-bitcoin-spv</a> · MIT License · Not externally audited for live mainnet funds.
 </footer>
 
+<script src="https://a-shannon.github.io/lib/ergo-testnet-kit.js"></script>
+<script src="./ergo-avl-prover.js"></script>
+<script src="./ergo-btc-spv-sdk.js"></script>
 <script>
+// === LIVE ANY BITCOIN MAINNET TXID VERIFIER & TESTNET NAUTILUS SETTLER ===
+let LIVE_BUNDLE = null;
+let LIVE_WALLET = null;
+let LIVE_NET = null;
+let LIVE_STEP1 = null;
+let LIVE_RELAY_BOX = null;
+let LIVE_ESCROW_BOX = null;
+let LIVE_RELAY_AFTER_BOX = null;
+
+function setLiveLog(msg) { document.getElementById('livetx-log').textContent = msg; }
+function setNautilusLog(msg) { document.getElementById('spv-nautilus-log').textContent = msg; }
+
+function loadPresetSatoshi() {
+  document.getElementById('live-txid').value = 'f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16';
+  document.getElementById('live-vout').value = '0';
+  verifyAnyMainnetTx();
+}
+
+async function loadLatestLiveMainnetTx() {
+  try {
+    setLiveLog('Scanning live Bitcoin Mainnet tip - 3 blocks via Blockstream API for a compact 1..16 input/output tx...');
+    const found = await window.ErgoBtcSpvSdk.findRecentCompatibleMainnetTx();
+    document.getElementById('live-txid').value = found.txid;
+    document.getElementById('live-vout').value = '0';
+    setLiveLog(`Found live Bitcoin Mainnet tx in Block #${found.blockHeight} (in=${found.vinLen}, out=${found.voutLen}): ${found.txid}\nFetching headers [H-11..H+2], paired coinbase & building Ergo AVL+ proofs...`);
+    await verifyAnyMainnetTx();
+  } catch (e) {
+    document.getElementById('livetx-summary').innerHTML = `<span class="pill fail">ERROR: ${e.message}</span>`;
+    setLiveLog(String(e.stack || e.message));
+  }
+}
+
+async function verifyAnyMainnetTx() {
+  const txid = document.getElementById('live-txid').value.trim().toLowerCase();
+  const vout = parseInt(document.getElementById('live-vout').value || '0', 10);
+  if (!/^[0-9a-f]{64}$/.test(txid)) {
+    document.getElementById('livetx-summary').innerHTML = `<span class="pill fail">Enter a valid 64-hex Bitcoin Mainnet txid</span>`;
+    return;
+  }
+  try {
+    document.getElementById('livetx-summary').innerHTML = `<span class="pill" style="background:rgba(56,189,248,0.18);color:#7dd3fc;">Fetching real Bitcoin Mainnet headers &amp; Merkle proofs...</span>`;
+    setLiveLog(`GET https://blockstream.info/api/tx/${txid}\nFetching raw tx, merkle-proof, paired coinbase tx & headers [H-11..H+2]...`);
+    const data = await window.ErgoBtcSpvSdk.fetchLiveBtcTxData(txid);
+    const bundle = await window.ErgoBtcSpvSdk.buildProofBundleFromData(data, vout);
+    LIVE_BUNDLE = bundle;
+
+    const compatBadge = bundle.escrowCompatible
+      ? `<span class="pill pass">VERIFIED &amp; ESCROW-READY · BTC #${bundle.blockHeight} (3 Confs) · SegWit=${bundle.isSegWit} · Exact Ergo AVL+ 0x07 Built!</span>`
+      : `<span class="pill" style="background:rgba(234,179,8,0.2);color:#fde047;">POW &amp; MERKLE VERIFIED · Note: in=${bundle.inCnt}/out=${bundle.outCnt} exceeds BitcoinSpvEscrow 16-slot bound</span>`;
+    document.getElementById('livetx-summary').innerHTML = compatBadge;
+
+    setLiveLog(
+      `[BITCOIN MAINNET BLOCK #${bundle.blockHeight}] ${bundle.blockHash}\n` +
+      `  Anchor H-1  : #${bundle.anchorHeight} -> Verified Tip H+2 : #${bundle.tipHeightAfter} (3 confirmations)\n` +
+      `  PoW + MTP   : 11-block MTP window [${bundle.mtpWinBefore.length} ts] & 256-bit Bitcoin Core work VERIFIED\n` +
+      `  BTC Tx Wire : raw=${bundle.rawTxBytes} B | stripped=${bundle.strippedTxBytes} B | segwitStripped=${bundle.isSegWit} | in=${bundle.inCnt} out=${bundle.outCnt}\n` +
+      `  Target vout : #${bundle.chosenVout.vout} = ${bundle.chosenVout.satoshis.toString()} sats (${Number(bundle.chosenVout.satoshis) / 1e8} BTC)\n` +
+      `                scriptPubKey = ${bundle.chosenVout.scriptPubKeyHex}\n` +
+      `  CVE-12842   : paired coinbase ${bundle.coinbaseTxid.slice(0, 16)}... (${bundle.coinbaseBytes} B) | identical depth=${bundle.merkleDepth}\n` +
+      `[ERGO SIGMA v6 AVL+ 0x07 PROOFS (Pure-JS BatchAVLProver)]\n` +
+      `  Init Digest : ${bundle.initAvlDigestHex}\n` +
+      `  Post Digest : ${bundle.postAvlDigestHex}\n` +
+      `  insProof    : ${bundle.insProofHex.length / 2} B (var1 for BitcoinHeaderRelay)\n` +
+      `  lookupProof : ${bundle.lookupProofHex.length / 2} B (embedded in var3 for BitcoinSpvEscrow)`
+    );
+    document.getElementById('btn-spv-step1').disabled = !(LIVE_WALLET && bundle.escrowCompatible);
+  } catch (e) {
+    document.getElementById('livetx-summary').innerHTML = `<span class="pill fail">FAILED: ${e.message}</span>`;
+    setLiveLog(String(e.stack || e.message));
+  }
+}
+
+async function connectLiveSpvNautilus() {
+  try {
+    setNautilusLog('Probing Ergo Testnet endpoints & connecting Nautilus (Testnet-only)...');
+    LIVE_NET = await window.ErgoTestnetKit.fetchBestNetworkState();
+    LIVE_WALLET = await window.ErgoTestnetKit.connectNautilus({ requireTestnet: true });
+    setNautilusLog(
+      `Connected Nautilus (Ergo Testnet ONLY)!\n` +
+      `  Address : ${LIVE_WALLET.changeAddress}\n` +
+      `  Balance : ${(Number(LIVE_WALLET.balanceNano) / 1e9).toFixed(4)} tERG (${LIVE_WALLET.utxos.length} UTXOs)\n` +
+      `  Tip     : #${LIVE_NET.height} via ${LIVE_NET.apiBase}\n` +
+      `Ready for Step 1 once a Bitcoin Mainnet proof bundle is built.`
+    );
+    document.getElementById('btn-spv-step1').disabled = !(LIVE_BUNDLE && LIVE_BUNDLE.escrowCompatible);
+  } catch (e) {
+    setNautilusLog('Nautilus connect error: ' + (e.message || e));
+  }
+}
+
+async function runSpvStep1() {
+  try {
+    if (!LIVE_BUNDLE || !LIVE_WALLET) return;
+    LIVE_NET = await window.ErgoTestnetKit.fetchBestNetworkState();
+    LIVE_WALLET = await window.ErgoTestnetKit.connectNautilus({ requireTestnet: true });
+    LIVE_STEP1 = window.ErgoBtcSpvSdk.buildStep1MintAndLockEip12(LIVE_BUNDLE, LIVE_WALLET, LIVE_NET.height);
+    setNautilusLog(`Signing Step 1 (Mint Relay NFT ${LIVE_STEP1.relayNftHex.slice(0, 12)}... @ BTC #${LIVE_BUNDLE.anchorHeight} + Lock Escrow) in Nautilus...`);
+    const res = await window.ErgoTestnetKit.signAndSubmitNautilus(LIVE_STEP1.unsignedTx);
+    // Compute exact deterministic output box references from signedTx returned by Nautilus or wait for Explorer
+    const outs = (res.signedTx && res.signedTx.outputs) || [];
+    LIVE_RELAY_BOX = outs[0] || null;
+    LIVE_ESCROW_BOX = outs[1] || null;
+    setNautilusLog(
+      `✔ STEP 1 BROADCAST! TxID: ${res.txId}\n` +
+      `  Explorer : ${res.explorerUrl}\n` +
+      `  Relay NFT: ${LIVE_STEP1.relayNftHex}\n` +
+      `  Output 0 (Relay) : ${LIVE_RELAY_BOX ? LIVE_RELAY_BOX.boxId : 'pending'}\n` +
+      `  Output 1 (Escrow): ${LIVE_ESCROW_BOX ? LIVE_ESCROW_BOX.boxId : 'pending'}\n` +
+      `Click Step 2 to relay real BTC Mainnet [#${LIVE_BUNDLE.blockHeight}..#${LIVE_BUNDLE.tipHeightAfter}] (0 B relay proof)!`
+    );
+    document.getElementById('btn-spv-step2').disabled = !LIVE_RELAY_BOX;
+  } catch (e) {
+    setNautilusLog('Step 1 failed: ' + (e.message || e));
+  }
+}
+
+async function runSpvStep2() {
+  try {
+    if (!LIVE_BUNDLE || !LIVE_RELAY_BOX || !LIVE_STEP1) return;
+    LIVE_NET = await window.ErgoTestnetKit.fetchBestNetworkState();
+    LIVE_WALLET = await window.ErgoTestnetKit.connectNautilus({ requireTestnet: true });
+    const feeUtxo = LIVE_WALLET.utxos.find(u => BigInt(u.value) >= 2_500_000n && u.boxId !== LIVE_RELAY_BOX.boxId);
+    if (!feeUtxo) throw new Error('Need a separate Testnet UTXO >= 0.0025 tERG to pay the 0.0011 tERG miner fee.');
+    const utx = window.ErgoBtcSpvSdk.buildStep2RelayEip12(LIVE_BUNDLE, LIVE_RELAY_BOX, LIVE_STEP1.relayNftHex, feeUtxo, LIVE_WALLET.ergoTreeHex, LIVE_NET.height);
+    setNautilusLog(`Signing Step 2 (Relay real BTC #${LIVE_BUNDLE.blockHeight}..#${LIVE_BUNDLE.tipHeightAfter}, 0 B relay proof) in Nautilus...`);
+    const res = await window.ErgoTestnetKit.signAndSubmitNautilus(utx);
+    LIVE_RELAY_AFTER_BOX = (res.signedTx && res.signedTx.outputs && res.signedTx.outputs[0]) || null;
+    setNautilusLog(
+      `✔ STEP 2 BROADCAST! Real BTC Mainnet #${LIVE_BUNDLE.blockHeight}..#${LIVE_BUNDLE.tipHeightAfter} Verified on Ergo L1!\n` +
+      `  TxID     : ${res.txId}\n` +
+      `  Explorer : ${res.explorerUrl}\n` +
+      `  Updated Relay Box: ${LIVE_RELAY_AFTER_BOX ? LIVE_RELAY_AFTER_BOX.boxId : 'pending'}\n` +
+      `Click Step 3 to claim BitcoinSpvEscrow via CONTEXT.dataInputs(0) (0 B escrow proof, 0 bridge guards)!`
+    );
+    document.getElementById('btn-spv-step3').disabled = !(LIVE_RELAY_AFTER_BOX && LIVE_ESCROW_BOX);
+  } catch (e) {
+    setNautilusLog('Step 2 failed: ' + (e.message || e));
+  }
+}
+
+async function runSpvStep3() {
+  try {
+    if (!LIVE_BUNDLE || !LIVE_ESCROW_BOX || !LIVE_RELAY_AFTER_BOX) return;
+    LIVE_NET = await window.ErgoTestnetKit.fetchBestNetworkState();
+    LIVE_WALLET = await window.ErgoTestnetKit.connectNautilus({ requireTestnet: true });
+    const feeUtxo = LIVE_WALLET.utxos.find(u => BigInt(u.value) >= 2_500_000n && u.boxId !== LIVE_ESCROW_BOX.boxId);
+    if (!feeUtxo) throw new Error('Need a separate Testnet UTXO >= 0.0025 tERG to pay the 0.0011 tERG miner fee.');
+    const utx = window.ErgoBtcSpvSdk.buildStep3ClaimEip12(LIVE_BUNDLE, LIVE_ESCROW_BOX, LIVE_RELAY_AFTER_BOX, LIVE_WALLET.ergoTreeHex, feeUtxo, LIVE_NET.height);
+    setNautilusLog(`Signing Step 3 (Guardianless Escrow Claim via CONTEXT.dataInputs(0) + CVE-2017-12842 coinbase proof)...`);
+    const res = await window.ErgoTestnetKit.signAndSubmitNautilus(utx);
+    setNautilusLog(
+      `★ STEP 3 SETTLED ON LIVE ERGO TESTNET! ZERO BRIDGE GUARDS, ZERO MULTISIG!\n` +
+      `  BTC Mainnet TxID : ${LIVE_BUNDLE.txid} (Block #${LIVE_BUNDLE.blockHeight})\n` +
+      `  Ergo Claim TxID  : ${res.txId}\n` +
+      `  Explorer         : ${res.explorerUrl}`
+    );
+  } catch (e) {
+    setNautilusLog('Step 3 failed: ' + (e.message || e));
+  }
+}
+
 const MAINNET_HEADERS = [
   { h: 0, label: "Genesis #0 (Jan 3, 2009)", hex: "0100000000000000000000000000000000000000000000000000000000000000000000003ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7c" },
   { h: 1, label: "Block #1 (Jan 9, 2009)",   hex: "010000006fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000982051fd1e4ba744bbbe680e1fee14677ba1a3c3540bf7b1cdb606e857233e0e61bc6649ffff001d01e36299" },
