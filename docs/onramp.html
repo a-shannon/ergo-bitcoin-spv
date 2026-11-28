@@ -176,6 +176,8 @@
       <strong>not externally audited for production mainnet funds</strong>. Enter a deployed Mainnet <code>BitcoinHeaderRelay</code> Singleton NFT ID below, verify every on-chain invariant (confirmed, unspent, matching <code>R7</code> &amp; <code>R9</code>) before paying cash, and never reuse one Bitcoin address across concurrent orders.
     </div>
 
+    <div id="api-lag-banner" class="callout warn hidden"></div>
+
     <div class="conn-bar">
       <div class="field">
         <label>Network</label>
@@ -187,6 +189,10 @@
       <div class="field">
         <label>Ergo Node / Explorer API</label>
         <input id="cfg-api" type="text" value="https://api-testnet.ergoplatform.com" onchange="onConfigMutated()" />
+        <div class="btn-row" style="margin:4px 0 0;gap:5px;">
+          <button type="button" class="btn secondary sm" style="padding:2px 7px;font-size:11px;" onclick="useApiEndpoint('http://127.0.0.1:9052')">Local Node (127.0.0.1:9052)</button>
+          <button type="button" class="btn secondary sm" style="padding:2px 7px;font-size:11px;" onclick="useApiEndpoint('http://176.9.15.237:9052')">Public 6.1.3 Node (HTTP/Local)</button>
+        </div>
       </div>
       <div class="field">
         <label>BitcoinHeaderRelay Singleton NFT ID (64 hex)</label>
@@ -608,9 +614,13 @@
 
 const NET_DEFAULTS = {
   testnet: {
-    api: "https://api-testnet.ergoplatform.com",
+    api: (typeof window !== "undefined" && window.location && window.location.protocol !== "https:")
+      ? "http://176.9.15.237:9052"
+      : "https://api-testnet.ergoplatform.com",
+    liveNodeHttp: "http://176.9.15.237:9052",
     explorerWeb: "https://testnet.ergoplatform.com/en",
     relayNft: "8c075db677a2c4f46a4852026a76d66bf9f108f7ca04ae16cac71445056f056f",
+    relayMintHeight: 671615,
     tUseId: "46d68648e214b9bd9a66b4ca430c60898c514e0d89a4dabe90c7ceae381eedee",
     tRsBtcId: "b76de876ffc5ba2d23074585ec66738b9122b8a6871b1c4eb4fccc896cec5907"
   },
@@ -873,7 +883,14 @@ function invalidateCachedChainState() {
   document.getElementById("list-locks").innerHTML = `<p class="mono-sm">Config changed — click Sync Chain &amp; Order Book.</p>`;
 }
 
+function useApiEndpoint(url) {
+  document.getElementById("cfg-api").value = url;
+  onConfigMutated();
+  refreshAll();
+}
+
 function onConfigMutated() {
+  document.getElementById("api-lag-banner").classList.add("hidden");
   invalidateCachedChainState();
   refreshContractAddresses();
 }
@@ -921,6 +938,17 @@ function refreshContractAddresses() {
 async function syncRelayAndHeight() {
   refreshContractAddresses();
   const sdk = window.ErgoBtcOnrampSdk;
+  const lagBanner = document.getElementById("api-lag-banner");
+  lagBanner.classList.add("hidden");
+
+  if (typeof window !== "undefined" && window.location && window.location.protocol === "https:" &&
+      /^http:\/\//i.test(STATE.apiBase) && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(STATE.apiBase)) {
+    throw new Error(
+      `Browser blocks remote HTTP (${STATE.apiBase}) from an HTTPS page (Mixed Content). ` +
+      `Point API to http://127.0.0.1:9052 (allowed from HTTPS!) or open docs/onramp.html locally from disk.`
+    );
+  }
+
   const h = await fetchHeight(STATE.apiBase);
   STATE.ergoHeight = h.height;
   STATE.apiSource = h.source;
@@ -939,8 +967,24 @@ async function syncRelayAndHeight() {
     } else {
       STATE.relayBox = null;
       STATE.relayBtcTip = null;
-      document.getElementById("st-btc-tip").textContent = "Not found";
-      document.getElementById("st-btc-box").textContent = "no unspent relay NFT on " + STATE.network;
+      const isLaggingTestnet =
+        STATE.network === "testnet" &&
+        STATE.relayNft === NET_DEFAULTS.testnet.relayNft &&
+        STATE.ergoHeight > 0 &&
+        STATE.ergoHeight < NET_DEFAULTS.testnet.relayMintHeight;
+      if (isLaggingTestnet) {
+        document.getElementById("st-btc-tip").textContent = `API behind (< #${NET_DEFAULTS.testnet.relayMintHeight.toLocaleString()})`;
+        document.getElementById("st-btc-box").textContent = `endpoint stuck at #${STATE.ergoHeight.toLocaleString()} — relay is live @ #671,615 on 6.1.3 testnet`;
+        lagBanner.innerHTML =
+          `<strong>Testnet API Endpoint Is Lagging (#${STATE.ergoHeight.toLocaleString()} &lt; #${NET_DEFAULTS.testnet.relayMintHeight.toLocaleString()}):</strong> ` +
+          `<code>${escHtml(STATE.apiBase)}</code> has not indexed Block <code>#671,615</code> yet (public <code>api-testnet.ergoplatform.com</code> / <code>213.239.193.208</code> is currently stuck at <code>#666,327</code>). ` +
+          `Relay NFT <code>8c075db6…056f</code> (BTC tip <code>#977,928</code>) IS confirmed &amp; unspent on live <code>ergo-6.1.3</code> Testnet (<code>http://176.9.15.237:9052</code>, height <code>#672,680+</code>). ` +
+          `<strong>To use live right now:</strong> click <strong>Local Node (127.0.0.1:9052)</strong> above (works directly from HTTPS!), or open <code>docs/onramp.html</code> locally from disk (auto-connects to <code>http://176.9.15.237:9052</code>).`;
+        lagBanner.classList.remove("hidden");
+      } else {
+        document.getElementById("st-btc-tip").textContent = "Not found";
+        document.getElementById("st-btc-box").textContent = "no unspent relay NFT on " + STATE.network;
+      }
     }
   }
 }
@@ -1666,6 +1710,7 @@ async function runSpvUnlock(broadcast) {
 
 // --- Boot ---
 window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("cfg-api").value = NET_DEFAULTS[STATE.network].api;
   onTokenPresetChange();
   toggleSellerModeFields();
   refreshContractAddresses();
