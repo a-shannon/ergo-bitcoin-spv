@@ -122,6 +122,21 @@ Try the browser-native **[Bitcoin SPV Interactive Lab](https://a-shannon.github.
 
 ---
 
+## Full-Chain AVL+ Depth Benchmark (`1` → `970,000` Headers Held)
+
+Measured directly inside `SigmaPropVerifier 6.0.3` via [`RelayDepthCostSpec.scala`](src/test/scala/ergo/spv/RelayDepthCostSpec.scala) (benchmark test contributed by **`cannon_q`**) for a **6-header batch append** as the relay's `AvlTree (0x07)` fills to full Bitcoin Mainnet chain depth (no retarget boundary):
+
+| Headers Already Held in `AvlTree` | Accepted | Total `ContextExtension` Size (incl. `480 B` for 6 headers) | Sigma v6 Block Cost (`% of 1,000,000`) |
+| ---: | :---: | ---: | ---: |
+| `1` | `true` | **`643 B`** | **`6,592`** (`0.66%`) |
+| `1,000` | `true` | **`955 B`** | **`6,691`** (`0.67%`) |
+| `100,000` | `true` | **`1,198 B`** | **`6,777`** (`0.68%`) |
+| **`970,000`** | `true` | **`1,302 B`** | **`6,797`** (`0.68%`) |
+
+Reproduce in ~6 s: `sbt "testOnly ergo.spv.RelayDepthCostSpec"`.
+
+---
+
 ## Quick Start
 
 ```bash
@@ -140,7 +155,7 @@ sbt "run node-parity http://127.0.0.1:9052"
 ## Scope & Honest Limitations
 
 - This repository is a **reference specification, executable Sigma v6 test suite, and standalone Cash-to-BTC Onramp web application**. It has **not** undergone an external third-party security audit and is **not** endorsed for high-value mainnet funds.
-- **Exact Retarget & Single-Tx Reorg Scope:** `BitcoinHeaderRelay` now enforces Bitcoin Core's **exact 2016-block difficulty retarget calculation** (4x timespan clamping + bijective canonical compact target check, verified on real Bitcoin Mainnet `#32,255 -> #32,256`) and authenticates the overlapping `6..10` ancestor MTP timestamps against `SELF.R6` on reorgs. Single-transaction reorgs are bounded to forks up to `5` blocks deep within the active 2016-block difficulty epoch; deeper or cross-epoch reorgs require an extended multi-step fork-candidate relay.
+- **Exact Retarget & Single-Tx Reorg Scope:** `BitcoinHeaderRelay` enforces Bitcoin Core's **exact 2016-block difficulty retarget calculation** (4x timespan clamping + bijective canonical compact target check, verified on real Bitcoin Mainnet `#32,255 -> #32,256`), future-time upper bound (`nTime <= CONTEXT.preHeader.timestamp / 1000L + 10800L`), and overlapping `6..10` ancestor MTP timestamps against `SELF.R6` on reorgs. Single-transaction reorgs are bounded to forks up to `5` blocks deep within the active 2016-block difficulty epoch; deeper or cross-epoch reorgs require an extended multi-step fork-candidate relay (see e.g. `YOLO-Sigmachain/yolo-peg` for one dual-AVL approach keeping each accepted header with its own chain-tree digest).
 - **Fiat-Leg Trust Boundaries:** Ergo L1 proves collateral locking and Bitcoin SPV delivery — not off-chain fiat transfers. Mode 1 is an attended cash handoff (Seller exposure between locking state 2 and receiving cash); Mode 2 requires Seller reputation/trust to sign `1a SellerConfirmCash` after receiving a bank wire (timeout `1b` returns 100% of Seller's tokens and 100% of Buyer's Ergo bond). Always use a **fresh unused Bitcoin address per order** so concurrent orders cannot share one BTC payment.
 - **Bounded Stripped Tx Parser:** The on-chain parser supports canonical stripped Bitcoin transactions with `1..16` inputs and `1..16` outputs (Merkle depth `<= 16`, script lengths `< 65,536` bytes, stripped length `!= 64` bytes), staying strictly under `4,096 B` worst-case serialized box size and `0.35%` block cost.
 
