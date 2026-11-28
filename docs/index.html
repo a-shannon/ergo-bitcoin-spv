@@ -119,33 +119,41 @@
     <p class="sub">
       Inspect real Bitcoin Mainnet headers verified natively by Ergo L1 consensus, test competing Proof-of-Work fork reorgs on an authenticated <code>AvlTree</code>, and attack a guardianless BTC→ERG SPV escrow with real-world exploits (including CVE-2017-12842).
     </p>
-    <div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);font-size:13px;">
-      <strong style="color:#86efac;">✔ LIVE ON-CHAIN PROOFS (Ergo Testnet Blocks #670,421 &amp; #670,503):</strong>
-      <strong>★ Block #670,503 — First Bitcoin Tx in History (Satoshi → Hal Finney, 10 BTC, BTC #170) verified &amp; settled via <code>CONTEXT.dataInputs(0)</code> with 0 B escrow proof (0 bridge guards, CVE-2017-12842 coinbase proof, live <code>vout=1</code> attack rejected <code>HTTP 400</code>):</strong>
-      <a href="https://testnet.ergoplatform.com/en/transactions/d6c940b185f57c10c766fb6a69bf5b87c5646cb63b13b0e5c3ad931ecbbdaa0e" target="_blank" rel="noopener">BTC #170–#172 Relay (0 B) ↗</a> ·
-      <a href="https://testnet.ergoplatform.com/en/transactions/b01ab531af5d710d1402daa6901ad450929366bcf0cecbb52848d9460402ef4a" target="_blank" rel="noopener"><strong>★ Satoshi→Hal Finney Escrow Claim (0 B!) ↗</strong></a> ·
-      <a href="https://testnet.ergoplatform.com/en/transactions/5e99f88e1fdef99f91472868aca29741e8c0b5a1f7b7e4ee6696ec225a9cd1bb" target="_blank" rel="noopener">BTC Genesis #0→#3 Relay (#670,421) ↗</a>
+    <div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(249,115,22,0.14);border:1px solid rgba(249,115,22,0.5);font-size:13.5px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <strong style="color:#fdba74;">★ NEW STANDALONE APP — Cash-to-BTC Secured Onramp (<code>rsBTC</code> / <code>USE</code> Collateral Fallback · Zero Oracle):</strong>
+        Mode 1 Direct Cash Desk + Mode 2 P2P with refundable anti-grief bond, fail-closed Pre-Cash Verifier, 0-ERG Buyer Fallback (<code>0 B</code> proof), and 10/10 mined proofs in Ergo Testnet Block <code>#671,615</code>!
+      </div>
+      <a href="./onramp.html" class="btn" style="text-decoration:none;">Open Standalone Cash-to-BTC Onramp →</a>
+    </div>
+    <div style="margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);font-size:13px;">
+      <strong style="color:#86efac;">✔ LIVE ON-CHAIN PROOFS (Ergo Testnet Blocks #670,421, #670,503 &amp; #671,615):</strong>
+      <strong>★ Block #671,615 — Cash-to-BTC Onramp (Real BTC Mainnet SegWit <code>#977,926</code> <code>bc1q…</code>, <code>t-USE</code> &amp; <code>t-rsBTC</code>, <code>0.000 ERG</code> Buyer Fallback, 0 Oracle):</strong>
+      <a href="https://testnet.ergoplatform.com/en/transactions/b3164005dc47f0b42bea734aed98642265f1f22072a066a6659a940d329e6e45" target="_blank" rel="noopener"><strong>2a SPV Unlock (0 B!) ↗</strong></a> ·
+      <a href="https://testnet.ergoplatform.com/en/transactions/301fe56747f222c57ded89e2b8177471562718c6f482a488ac62872f153805de" target="_blank" rel="noopener"><strong>2b 0-ERG Fallback (0 B!) ↗</strong></a> ·
+      <a href="https://testnet.ergoplatform.com/en/transactions/b01ab531af5d710d1402daa6901ad450929366bcf0cecbb52848d9460402ef4a" target="_blank" rel="noopener">Satoshi→Hal #170 Escrow (0 B) ↗</a> ·
+      <a href="https://testnet.ergoplatform.com/en/transactions/5e99f88e1fdef99f91472868aca29741e8c0b5a1f7b7e4ee6696ec225a9cd1bb" target="_blank" rel="noopener">BTC Genesis #0→#3 Relay ↗</a>
     </div>
     <div class="metrics">
       <div class="metric">
-        <div class="k">Header Relay (3 Mainnet Blks)</div>
-        <div class="v">3,567 cost</div>
-        <div class="s">0.36% of 1M block limit · 2,867 B tree</div>
+        <div class="k">Header Relay (Exact Retarget)</div>
+        <div class="v">3,555 cost</div>
+        <div class="s">0.36% of 1M · 3,413 B tree · #32,256 ✔</div>
       </div>
       <div class="metric">
-        <div class="k">Winning 2-Block Fork Reorg</div>
-        <div class="v">2,787 cost</div>
-        <div class="s">0.28% of 1M block limit · ties rejected</div>
+        <div class="k">Cash-to-BTC Onramp (2a / 2b)</div>
+        <div class="v">3,541 / 1,791</div>
+        <div class="s">0 B proof · 0 ERG Buyer · 0 Oracle!</div>
       </div>
       <div class="metric">
         <div class="k">Guardianless BTC→ERG Claim</div>
-        <div class="v">3,271 cost</div>
-        <div class="s">0.33% of 1M · 578 B ext · 0 guards</div>
+        <div class="v">3,240 cost</div>
+        <div class="s">0.32% of 1M · 2,768 B tree · 0 guards</div>
       </div>
       <div class="metric">
-        <div class="k">Reference Node Parity</div>
-        <div class="v">2 / 2 Exact</div>
-        <div class="s">Byte-for-byte on ergo-6.0.3.jar</div>
+        <div class="k">Compiled Contracts &amp; Parity</div>
+        <div class="v">4 / 4 Audited</div>
+        <div class="s">0 Red-Team ERRORs · All boxes &lt; 4 KB</div>
       </div>
     </div>
   </div>

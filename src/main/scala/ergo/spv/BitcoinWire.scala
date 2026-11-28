@@ -1,7 +1,7 @@
 package ergo.spv
 
 import scorex.crypto.authds.{ADKey, ADValue}
-import scorex.crypto.authds.avltree.batch.{BatchAVLProver, Insert, Lookup, Update}
+import scorex.crypto.authds.avltree.batch.{BatchAVLProver, Insert, Lookup, Remove, Update}
 import scorex.crypto.hash.{Blake2b256, Digest32}
 import scorex.util.encode.Base16
 import sigma.Extensions.ArrayOps
@@ -164,6 +164,45 @@ object BitcoinWire {
     else Some(target)
   }
 
+  /**
+    * Encode a positive 256-bit target into Bitcoin Core canonical compact `nBits` (`arith_uint256::GetCompact`).
+    */
+  def encodeCompactTarget(target: BigInt): Long = {
+    require(target > 0 && target < TwoTo256, s"Invalid target: $target")
+    val raw = target.toByteArray
+    // Strip leading sign 0x00 byte if present
+    val mag = if (raw.length > 1 && raw(0) == 0.toByte) raw.drop(1) else raw
+    var size = mag.length
+    var compact: Long =
+      if (size <= 3) {
+        var v = 0L
+        for (b <- mag) v = (v << 8) | (b & 0xffL)
+        v << (8 * (3 - size))
+      } else {
+        ((mag(0) & 0xffL) << 16) | ((mag(1) & 0xffL) << 8) | (mag(2) & 0xffL)
+      }
+    if ((compact & 0x00800000L) != 0L) {
+      compact >>>= 8
+      size += 1
+    }
+    ((size.toLong & 0xffL) << 24) | (compact & 0x007fffffL)
+  }
+
+  /** Exact Bitcoin Core 2016-block difficulty retarget calculation (`CalculateNextWorkRequired`). */
+  def computeNextRetargetNBits(
+      prevNBits: Long,
+      epochStartTime: Long,
+      prevTime: Long,
+      powLimit: BigInt = MainnetPowLimit
+  ): Long = {
+    val rawSpan     = prevTime - epochStartTime
+    val clampedSpan = math.max(302_400L, math.min(4_838_400L, rawSpan))
+    val oldTarget   = decodeCompactTarget(prevNBits, powLimit).get
+    val calcTarget  = (oldTarget * BigInt(clampedSpan)) / BigInt(1_209_600L)
+    val bounded     = if (calcTarget > powLimit) powLimit else calcTarget
+    encodeCompactTarget(bounded)
+  }
+
   /** Exact 32-byte big-endian representation of an unsigned 256-bit integer. */
   def bigIntToBytes32BE(v: BigInt): Array[Byte] = {
     require(v >= 0 && v < TwoTo256, s"Out of uint256 range: $v")
@@ -293,6 +332,25 @@ object BitcoinWire {
         "5dbe6649ffff001d05e0ed6d"
     )
     .get
+
+  // Real Bitcoin Mainnet first historical difficulty retarget (#30,240 -> #32,255 -> #32,256: 0x1d00ffff -> 0x1d00d86a)
+  val MainnetBlock30240Raw80: Array[Byte] = Base16
+    .decode("01000000e6bf7fd7f7790a63786faa878d0dc7fd8f2ff365732e45862c66075100000000700d342f65c7b6834dffb615358a1897016f0448913372190cbe3d27a4b53355b1512b4bffff001dbfb02519")
+    .get
+  val MainnetRetarget32245To32256: Seq[(Int, Array[Byte])] = Seq(
+    32245 -> Base16.decode("01000000817adcbac91f3f18e01658eabd8cc0733b56349200438512078bd7e40000000021bd3a279bd5867929a02853c01a9d6f5a6502d105843c90a5c17b5bf6fa7816a6d33a4bffff001d4fdba401").get,
+    32246 -> Base16.decode("0100000064677842d317ddf4dcb6dd615137da6e39c09189be7efbc35418d6f20000000017a00ad259ce94ec23f0d220d010a2ad948e6d9655d1b950d7fc132753a1568a7dd53a4bffff001d1315f608").get,
+    32247 -> Base16.decode("01000000d3861016c6fea1c6e3ab618482da6262a3f16e1a4295fc4d99ddd10200000000b45721dd740db05ed842cfb012dec18083508b851d1ce6c281b4e011d843e96acddf3a4bffff001dddd6332f").get,
+    32248 -> Base16.decode("0100000062f481d3ac76c0464800c12b32a724aa05b85aefb735f104407c7643000000004b7a6e15f0331c1619d739d5ddbfedc10208b09c7e44543a7f8450a6cb13049d57e03a4bffff001deada8502").get,
+    32249 -> Base16.decode("01000000de07b0f62ba82662b23f920a8429f019731043affa17819e4b23dcd4000000009bed3868aee66f1babd0aced30ea3c4272265e9032758b65b6f9ff50960ff384b6e03a4bffff001da8beb001").get,
+    32250 -> Base16.decode("01000000bfeeabd547eb6fc8fa4152725030d8ca0e03ce03f912700601fa3ad2000000000cfc1c060eea439947fb50b9f082ef626f66608cd32b2c93604e8c05caabda96f1e13a4bffff001d5a661f02").get,
+    32251 -> Base16.decode("0100000019179cf0fe8ef7d751e007c11dd8097d77d52d126f1afea9c7f83129000000003c5e7fd03948b4e413c69bcbf6208d407910d9d3e0bdde65c572d46e14b526f146e23a4bffff001d9e369a01").get,
+    32252 -> Base16.decode("01000000a90a01b124aa4ab2a31923511e138939a4053a5f3f2be7186e820d3600000000fb6e3ed118edc6171a2e50a8484ba7c33fe6bd6efb49e90b8b7d0b0ea5e800b862e23a4bffff001d6db69d00").get,
+    32253 -> Base16.decode("010000002d5d7f4a4dad16f92e4b59d1903f34cc6acf40254f64718f32b25e3d00000000c2a630dbfefd5a55a939d39388d1daad1ff2ca22de59ddfd1464b494e61acb0410e93a4bffff001de3c38c1e").get,
+    32254 -> Base16.decode("01000000672ae405fdb9e4f2a37ffa660a328e138fa08a9ac7ae99382aee270e00000000342fedae2d72975552ac0797556817d11006ec322e2bf97ce88f91caf39525794fe93a4bffff001d94282401").get,
+    32255 -> Base16.decode("0100000049c1daab3b6536ff1b2633c3a316a6e06ec287676cdeec4ca7baae6b00000000ac10b36b8f354b3353207de15940a5edbc05bb8364af75b4b5409e7823f2b48923ec3a4bffff001dbd5fa412").get,
+    32256 -> Base16.decode("010000004b0360d834a330ec7833e30e1f523ee05a0793361e29a73421964f980000000027b64a020af294e903feed93768705336a20090612a043f47af462a2f5e5b564f8ee3a4b6ad8001dd3a43707").get
+  )
 
   // =================================================================================================
   // Canonical Stripped Bitcoin Transaction Builder (no-witness serialization for txid & Merkle leaf)
@@ -468,7 +526,8 @@ object BitcoinWire {
         prover.generateProof()
       } else Array.emptyByteArray
 
-      val insertProof = if (forkHeight + newBranchWithWork.size > oldTipHeight) {
+      val newTipHeight = forkHeight + newBranchWithWork.size
+      val tailProof = if (newTipHeight > oldTipHeight) {
         (updateCount until newBranchWithWork.size).foreach { i =>
           val h           = forkHeight + 1 + i
           val (hdr, work) = newBranchWithWork(i)
@@ -476,9 +535,16 @@ object BitcoinWire {
           activeHeaders = activeHeaders.updated(h, (hdr, work))
         }
         prover.generateProof()
+      } else if (newTipHeight < oldTipHeight) {
+        // Shorter higher-work reorg: remove orphaned height keys atomically so future appends never collide!
+        ((newTipHeight + 1) to oldTipHeight).foreach { h =>
+          prover.performOneOperation(Remove(heightKey(h))).get
+          activeHeaders = activeHeaders - h
+        }
+        prover.generateProof()
       } else Array.emptyByteArray
 
-      (currentTreeData, lookupProof, updateProof, insertProof)
+      (currentTreeData, lookupProof, updateProof, tailProof)
     }
 
     def u16Be(n: Int): Array[Byte] = Array(((n >> 8) & 0xff).toByte, (n & 0xff).toByte)

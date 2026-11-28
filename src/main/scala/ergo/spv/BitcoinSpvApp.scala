@@ -37,6 +37,8 @@ object BitcoinSpvApp {
 
   val TemplateSentinelNftHex: String =
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  val TemplateSentinelLockHashHex: String =
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
   def main(args: Array[String]): Unit = {
     args.headOption.getOrElse("demo").toLowerCase match {
@@ -59,9 +61,15 @@ object BitcoinSpvApp {
       BitcoinSpvContracts.compileV6(BitcoinSpvContracts.BitcoinHeaderRelayScript, BitcoinSpvContracts.relayEnv(sampleNft))
     val (escrowTree, escrowBytes) =
       BitcoinSpvContracts.compileV6(BitcoinSpvContracts.BitcoinSpvEscrowScript, BitcoinSpvContracts.escrowEnv(sampleNft))
+    val (lockTree, lockBytes) =
+      BitcoinSpvContracts.compileV6(BitcoinSpvContracts.CashToBtcOnrampLockScript, BitcoinSpvContracts.onrampLockEnv(sampleNft))
+    val (offerTree, offerBytes) =
+      BitcoinSpvContracts.compileV6(BitcoinSpvContracts.CashToBtcOnrampOfferScript, BitcoinSpvContracts.onrampOfferEnv(sampleNft, Blake2b256.hash(lockBytes)))
 
-    println(f"[BitcoinHeaderRelay] ErgoTree = ${relayBytes.length}%4d B | Mainnet P2S: ${BitcoinSpvContracts.p2sAddress(relayTree, mainnet = true).take(28)}...")
-    println(f"[BitcoinSpvEscrow]   ErgoTree = ${escrowBytes.length}%4d B | Mainnet P2S: ${BitcoinSpvContracts.p2sAddress(escrowTree, mainnet = true).take(28)}...")
+    println(f"[BitcoinHeaderRelay]    ErgoTree = ${relayBytes.length}%4d B | Mainnet P2S: ${BitcoinSpvContracts.p2sAddress(relayTree, mainnet = true).take(28)}...")
+    println(f"[BitcoinSpvEscrow]      ErgoTree = ${escrowBytes.length}%4d B | Mainnet P2S: ${BitcoinSpvContracts.p2sAddress(escrowTree, mainnet = true).take(28)}...")
+    println(f"[CashToBtcOnrampLock]   ErgoTree = ${lockBytes.length}%4d B | Mainnet P2S: ${BitcoinSpvContracts.p2sAddress(lockTree, mainnet = true).take(28)}...")
+    println(f"[CashToBtcOnrampOffer]  ErgoTree = ${offerBytes.length}%4d B | Mainnet P2S: ${BitcoinSpvContracts.p2sAddress(offerTree, mainnet = true).take(28)}...")
 
     val realHeaders = Seq(
       0 -> BitcoinWire.parseHeader(BitcoinWire.MainnetGenesisRaw80),
@@ -82,16 +90,31 @@ object BitcoinSpvApp {
   }
 
   private def runPrintJsTemplates(): Unit = {
-    val sentinel = Base16.decode(TemplateSentinelNftHex).get
-    val (_, relayBytes)  = BitcoinSpvContracts.compileV6(BitcoinSpvContracts.BitcoinHeaderRelayScript, BitcoinSpvContracts.relayEnv(sentinel))
-    val (_, escrowBytes) = BitcoinSpvContracts.compileV6(BitcoinSpvContracts.BitcoinSpvEscrowScript, BitcoinSpvContracts.escrowEnv(sentinel))
+    val sentinel     = Base16.decode(TemplateSentinelNftHex).get
+    val lockSentinel = Base16.decode(TemplateSentinelLockHashHex).get
+    val (relayTree, relayBytes)  = BitcoinSpvContracts.compileV6(BitcoinSpvContracts.BitcoinHeaderRelayScript, BitcoinSpvContracts.relayEnv(sentinel))
+    val (escrowTree, escrowBytes) = BitcoinSpvContracts.compileV6(BitcoinSpvContracts.BitcoinSpvEscrowScript, BitcoinSpvContracts.escrowEnv(sentinel))
+    val (lockTree, lockBytes)   = BitcoinSpvContracts.compileV6(BitcoinSpvContracts.CashToBtcOnrampLockScript, BitcoinSpvContracts.onrampLockEnv(sentinel))
+    val (offerTree, offerBytes)  = BitcoinSpvContracts.compileV6(BitcoinSpvContracts.CashToBtcOnrampOfferScript, BitcoinSpvContracts.onrampOfferEnv(sentinel, lockSentinel))
     val relayHex  = Base16.encode(relayBytes)
     val escrowHex = Base16.encode(escrowBytes)
-    val rCount = relayHex.sliding(TemplateSentinelNftHex.length).count(_ == TemplateSentinelNftHex)
-    val eCount = escrowHex.sliding(TemplateSentinelNftHex.length).count(_ == TemplateSentinelNftHex)
-    require(rCount == 1 && eCount == 1, s"Expected sentinel once in each template (got relay=$rCount, escrow=$eCount)")
+    val lockHex   = Base16.encode(lockBytes)
+    val offerHex  = Base16.encode(offerBytes)
+    val lockTemplateHash  = Base16.encode(Blake2b256.hash(lockTree.template))
+    val offerTemplateHash = Base16.encode(Blake2b256.hash(offerTree.template))
+    val rCount  = relayHex.sliding(TemplateSentinelNftHex.length).count(_ == TemplateSentinelNftHex)
+    val eCount  = escrowHex.sliding(TemplateSentinelNftHex.length).count(_ == TemplateSentinelNftHex)
+    val lCount  = lockHex.sliding(TemplateSentinelNftHex.length).count(_ == TemplateSentinelNftHex)
+    val o1Count = offerHex.sliding(TemplateSentinelNftHex.length).count(_ == TemplateSentinelNftHex)
+    val o2Count = offerHex.sliding(TemplateSentinelLockHashHex.length).count(_ == TemplateSentinelLockHashHex)
+    require(rCount == 1 && eCount == 1 && lCount == 1 && o1Count == 1 && o2Count == 1,
+      s"Expected sentinels once each (relay=$rCount, escrow=$eCount, lock=$lCount, offerNft=$o1Count, offerLock=$o2Count)")
     println(s"RELAY_TEMPLATE_HEX=$relayHex")
     println(s"ESCROW_TEMPLATE_HEX=$escrowHex")
+    println(s"ONRAMP_LOCK_TEMPLATE_HEX=$lockHex")
+    println(s"ONRAMP_OFFER_TEMPLATE_HEX=$offerHex")
+    println(s"ONRAMP_LOCK_TEMPLATE_HASH=$lockTemplateHash")
+    println(s"ONRAMP_OFFER_TEMPLATE_HASH=$offerTemplateHash")
   }
 
   private def httpGet(client: HttpClient, url: String): String = {
@@ -292,7 +315,32 @@ object BitcoinSpvApp {
          |  val relayNftId = fromBase16("$sampleNftHex")
          |${BitcoinSpvContracts.BitcoinSpvEscrowScript.stripPrefix("{")}""".stripMargin
 
-    val contracts = Seq("BitcoinHeaderRelay" -> relaySrc, "BitcoinSpvEscrow" -> escrowSrc)
+    val minerHex = BitcoinSpvContracts.CanonicalMinerFeePropBytesHex
+    val lockSrc =
+      s"""{
+         |  val relayNftId        = fromBase16("$sampleNftHex")
+         |  val infPoint          = groupGenerator.exp(0.toBigInt)
+         |  val minerFeePropBytes = fromBase16("$minerHex")
+         |  val maxClaimFee       = ${BitcoinSpvContracts.DefaultMaxClaimFee}L
+         |${BitcoinSpvContracts.CashToBtcOnrampLockScript.stripPrefix("{")}""".stripMargin
+
+    val (_, lockLocalBytes) = BitcoinSpvContracts.compileV6(lockSrc)
+    val lockHashHex         = Base16.encode(Blake2b256.hash(lockLocalBytes))
+    val offerSrc =
+      s"""{
+         |  val relayNftId        = fromBase16("$sampleNftHex")
+         |  val lockTreeHash      = fromBase16("$lockHashHex")
+         |  val infPoint          = groupGenerator.exp(0.toBigInt)
+         |  val minerFeePropBytes = fromBase16("$minerHex")
+         |  val maxClaimFee       = ${BitcoinSpvContracts.DefaultMaxClaimFee}L
+         |${BitcoinSpvContracts.CashToBtcOnrampOfferScript.stripPrefix("{")}""".stripMargin
+
+    val contracts = Seq(
+      "BitcoinHeaderRelay"   -> relaySrc,
+      "BitcoinSpvEscrow"     -> escrowSrc,
+      "CashToBtcOnrampLock"  -> lockSrc,
+      "CashToBtcOnrampOffer" -> offerSrc
+    )
     val client    = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
 
     contracts.foreach { case (name, src) =>
@@ -316,9 +364,9 @@ object BitcoinSpvApp {
       val nodeTreeHex = """"tree"\s*:\s*"([0-9a-fA-F]+)"""".r.findFirstMatchIn(res2.body()).get.group(1)
 
       val exact = nodeTreeHex.equalsIgnoreCase(localHex) && nodeAddr == localAddr
-      println(f"  [$name%-20s] exactByteMatch=$exact%-5s | bytes=${localBytes.length}%4d | testnetP2S=${nodeAddr.take(24)}...")
+      println(f"  [$name%-22s] exactByteMatch=$exact%-5s | bytes=${localBytes.length}%4d | testnetP2S=${nodeAddr.take(24)}...")
       require(exact, s"Parity mismatch for $name!")
     }
-    println("ALL 2/2 BITCOIN SPV CONTRACTS VERIFIED 100% BYTE-FOR-BYTE AGAINST OFFICIAL ERGO v6 REFERENCE NODE!")
+    println("ALL 4/4 BITCOIN SPV & ONRAMP CONTRACTS VERIFIED 100% BYTE-FOR-BYTE AGAINST OFFICIAL ERGO v6 REFERENCE NODE!")
   }
 }

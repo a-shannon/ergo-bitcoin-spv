@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ergo Cash-to-BTC Secured Onramp — rsBTC / USE Collateral · Zero Oracle</title>
+  <style>
+    :root {
+      --bg: #080d18;
+      --bg-2: #0f172a;
+      --panel: #111b31;
+      --panel-2: #16223e;
+      --border: #253457;
+      --border-hi: #385085;
+      --text: #e7eefb;
+      --muted: #93a4c7;
+      --accent: #f97316;
+      --accent-2: #38bdf8;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --warn: #eab308;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #16254e 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: var(--mono); font-size: 12.2px; }
+    pre {
+      background: #060a14;
+      border: 1px solid #1e2a4a;
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin: 8px 0 0;
+    }
+    header {
+      padding: 22px 20px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8, 13, 24, 0.9);
+      backdrop-filter: blur(8px);
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .top-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .badge {
+      font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+      background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.35);
+    }
+    .badge.blue { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+    .badge.green { background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    .badge.warn { background: rgba(234, 179, 8, 0.16); color: #fde047; border-color: rgba(234, 179, 8, 0.4); }
+    h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin: 0; max-width: 920px; font-size: 14px; }
+    .conn-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;
+      margin-top: 14px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #070c18; color: var(--text);
+      font-family: var(--mono); font-size: 12.5px;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent-2); }
+    .btn {
+      background: var(--accent); color: #080d18; border: none; border-radius: 8px;
+      padding: 8px 14px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.secondary { background: #223054; color: var(--text); border: 1px solid var(--border-hi); }
+    .btn.green { background: #16a34a; color: #fff; }
+    .btn.danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+    .status-strip {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+      margin-top: 10px; padding: 8px 12px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); font-size: 12.5px; color: var(--muted);
+    }
+    .status-strip strong { color: var(--text); }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 18px 20px 0; max-width: 1180px; margin: 0 auto;
+    }
+    .tab-btn {
+      background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 10px 10px 0 0; cursor: pointer; font-weight: 700; font-size: 13.5px;
+    }
+    .tab-btn.active {
+      background: var(--panel-2); color: #fff; border-bottom-color: var(--panel-2); border-top: 2px solid var(--accent);
+    }
+    main { max-width: 1180px; margin: 0 auto 48px; padding: 0 20px; }
+    .panel {
+      display: none; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 0 12px 12px 12px; padding: 20px;
+    }
+    .panel.active { display: block; }
+    h2 { margin: 0 0 8px; font-size: 19px; }
+    h3 { margin: 0 0 8px; font-size: 15.5px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .callout {
+      padding: 11px 14px; border-radius: 10px; font-size: 13px; margin: 10px 0;
+      border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.08);
+    }
+    .callout.warn { border-color: rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.1); color: #fef08a; }
+    .callout.ok { border-color: rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.1); color: #dcfce7; }
+    .callout.bad { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.12); color: #fecaca; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    }
+    .pill.pass { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .pill.fail { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .pill.info { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .pill.warn { background: rgba(234, 179, 8, 0.18); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.4); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.8px; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .order-card {
+      background: #0b1325; border: 1px solid var(--border); border-radius: 10px; padding: 13px; margin-bottom: 10px;
+    }
+    .order-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .mono-sm { font-family: var(--mono); font-size: 11.8px; color: var(--muted); word-break: break-all; }
+    .check-row {
+      display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid #1d2a48; font-size: 13px;
+    }
+    .check-row:last-child { border-bottom: none; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 8px; }
+    footer {
+      text-align: center; color: var(--muted); font-size: 12.5px; padding: 18px 20px; border-top: 1px solid var(--border);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="top-bar">
+      <div class="badge-row">
+        <span class="badge">Standalone Cash-to-BTC Onramp</span>
+        <span class="badge green">rsBTC / USE Collateral Fallback · Zero Oracle</span>
+        <span class="badge blue">MINED LIVE · ERGO TESTNET BLOCK #671,615 (10/10 TXs)</span>
+        <span class="badge warn" id="net-mode-badge">ERGO TESTNET (SAFE DEFAULT)</span>
+      </div>
+      <div class="btn-row" style="margin:0;">
+        <a href="./index.html" class="btn secondary sm">← SPV Relay Lab</a>
+        <button class="btn sm" id="btn-connect-wallet" onclick="connectNautilusWallet()">Connect Nautilus</button>
+      </div>
+    </div>
+
+    <h1>Ergo Cash-to-BTC Secured Onramp</h1>
+    <p class="sub">
+      Standalone, zero-dependency P2P onramp desk from fiat cash to native Bitcoin secured by Ergo L1 collateral
+      (<strong><code>rsBTC</code></strong> or unfreezable <strong><code>USE</code></strong> stablecoin) and verified via Ergo's native on-chain <code>BitcoinHeaderRelay</code> — <strong>zero price oracle, zero bridge guards, zero custodian</strong>.
+      Works live on GitHub Pages or opened locally from disk.
+    </p>
+
+    <div id="mainnet-caution" class="callout warn hidden">
+      <strong>MAINNET SAFETY NOTICE:</strong> These Sigma v6 contracts are open-source and unit/Testnet-verified,
+      <strong>not externally audited for production mainnet funds</strong>. Enter a deployed Mainnet <code>BitcoinHeaderRelay</code> Singleton NFT ID below, verify every on-chain invariant (confirmed, unspent, matching <code>R7</code> &amp; <code>R9</code>) before paying cash, and never reuse one Bitcoin address across concurrent orders.
+    </div>
+
+    <div class="conn-bar">
+      <div class="field">
+        <label>Network</label>
+        <select id="cfg-network" onchange="onNetworkChange()">
+          <option value="testnet" selected>Ergo Testnet (Safe Default)</option>
+          <option value="mainnet">Ergo Mainnet (Unaudited — Small Amounts Only)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Ergo Node / Explorer API</label>
+        <input id="cfg-api" type="text" value="https://api-testnet.ergoplatform.com" onchange="onConfigMutated()" />
+      </div>
+      <div class="field">
+        <label>BitcoinHeaderRelay Singleton NFT ID (64 hex)</label>
+        <input id="cfg-relay-nft" type="text" value="8c075db677a2c4f46a4852026a76d66bf9f108f7ca04ae16cac71445056f056f" onchange="onConfigMutated()" />
+      </div>
+      <div class="field">
+        <label>Live Sync</label>
+        <div class="btn-row" style="margin:0;">
+          <button class="btn secondary" style="flex:1;" onclick="refreshAll()">Sync Chain &amp; Order Book</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <div>Ergo Height: <strong id="st-ergo-h">—</strong> (<span id="st-api-src">not synced</span>)</div>
+      <div>Relay BTC Tip: <strong id="st-btc-tip">—</strong> (<span id="st-btc-box">click Sync</span>)</div>
+      <div>Wallet: <strong id="st-wallet">Not connected (Read-Only / 0-ERG Broadcast Ready)</strong></div>
+    </div>
+    <div class="status-strip" style="margin-top:6px;font-size:11.8px;">
+      <div>Offer P2S (<code>state 0/1</code>): <code id="st-offer-p2s">—</code></div>
+      <div>Lock P2S (<code>state 2</code>): <code id="st-lock-p2s">—</code></div>
+    </div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('book', this)">1. Live Order Book &amp; Active Bonds</button>
+  <button class="tab-btn" onclick="showTab('buyer', this)">2. Buyer — Verify Cash Bond, Take &amp; 0-ERG Claim</button>
+  <button class="tab-btn" onclick="showTab('seller', this)">3. Seller / LP — Lock rsBTC / USE &amp; SPV Unlock</button>
+  <button class="tab-btn" onclick="showTab('security', this)">4. Trust Boundaries, Audit &amp; Live Proofs</button>
+</div>
+
+<main>
+  <!-- ========================================================================= -->
+  <!-- TAB 1: LIVE ON-CHAIN ORDER BOOK & ACTIVE BONDS                            -->
+  <!-- ========================================================================= -->
+  <section id="tab-book" class="panel active">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <h2>Live On-Chain Order Book &amp; Active Collateral Bonds</h2>
+        <p style="color:var(--muted);margin:0;font-size:13.5px;">
+          Queries Explorer via short 64-hex <code>ergoTreeTemplateHash</code> (paginated, filtered client-side to your exact Relay NFT) or Ergo Node indexed endpoints.
+        </p>
+      </div>
+      <button class="btn" onclick="scanOrderBook()">Refresh On-Chain Boxes</button>
+    </div>
+
+    <div id="book-status" class="callout" style="margin-top:12px;">
+      Click <strong>Sync Chain &amp; Order Book</strong> to load live offers (<code>state 0</code>), pending cash wires (<code>state 1</code>), and locked collateral bonds (<code>state 2</code>) for your configured <code>BitcoinHeaderRelay</code> NFT.
+    </div>
+
+    <div class="grid2" style="margin-top:14px;">
+      <div class="card">
+        <h3>Open &amp; Pending P2P Offers (<code>CashToBtcOnrampOffer</code>)</h3>
+        <div id="list-offers"><p class="mono-sm">No offers loaded yet.</p></div>
+      </div>
+      <div class="card">
+        <h3>Active Locked Collateral Bonds (<code>CashToBtcOnrampLock</code>)</h3>
+        <div id="list-locks"><p class="mono-sm">No locked bonds loaded yet.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 2: BUYER — VERIFY BOND, TAKE OFFER, 0-ERG FALLBACK & COOP RELEASE     -->
+  <!-- ========================================================================= -->
+  <section id="tab-buyer" class="panel">
+    <h2>Buyer Desk — Verify Collateral Before Cash, Take Offer &amp; Zero-ERG Fallback</h2>
+    <div class="callout warn">
+      <strong>Mandatory Pre-Cash Checklist:</strong> Always run the verifier below on a <strong>confirmed, unspent</strong> <code>CashToBtcOnrampLock</code> box before handing over fiat cash.
+      The verifier binds <strong>BOTH</strong> your Ergo payout hash (<code>R9</code>) <strong>AND</strong> your cooperative-release signing key (<code>R7</code>, blocking rogue-<code>2c</code> theft), enforces your chosen maximum fallback wait, checks no concurrent lock reuses your Bitcoin address, and requires a live synced Relay.
+      <br />
+      <strong>Mode 1 (In-Person Cash Desk):</strong> Verify state 2 on-chain before paying cash.
+      <strong>Mode 2 (Remote P2P Wire):</strong> Paying fiat during <code>state = 1</code> still relies on Seller signing <code>1a SellerConfirmCash</code>; timeout <code>1b</code> returns your Ergo bond and Seller's tokens, not off-chain wires.
+    </div>
+
+    <div class="grid2">
+      <!-- 2A: MANDATORY FAIL-CLOSED PRE-CASH BOND VERIFIER -->
+      <div class="card">
+        <h3>A. Mandatory Fail-Closed Pre-Cash Bond Verifier</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          Fetches fresh on-chain state (spend status, confirmation height, live Relay tip, active locks) and verifies all 11 invariants. Fails closed if ANY required field is blank.
+        </p>
+        <div class="form-grid">
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Lock Box ID (64 hex, required)</label>
+            <input id="v-box-id" type="text" placeholder="Paste CashToBtcOnrampLock boxId..." />
+          </div>
+          <div class="field">
+            <label>Your Fresh Bitcoin Mainnet Address (required)</label>
+            <input id="v-btc-addr" type="text" placeholder="bc1q... / bc1p... / 1... / 3..." oninput="previewBtcAddress('v-btc-addr','v-btc-hint')" />
+            <span id="v-btc-hint" class="mono-sm"></span>
+          </div>
+          <div class="field">
+            <label>Your Ergo Fallback P2PK Address (required)</label>
+            <input id="v-ergo-addr" type="text" placeholder="3... (Testnet) or 9... (Mainnet)" />
+          </div>
+          <div class="field">
+            <label>Expected Promised BTC (satoshis, required)</label>
+            <input id="v-min-sats" type="number" min="1" value="11705478" />
+          </div>
+          <div class="field">
+            <label>Max Fallback Wait Allowed (Ergo blocks)</label>
+            <input id="v-max-rem" type="number" min="30" max="2160" value="288" />
+          </div>
+          <div class="field">
+            <label>Expected Collateral Token ID (optional)</label>
+            <input id="v-tok-id" type="text" placeholder="rsBTC or USE tokenId (blank = check any token)" />
+          </div>
+          <div class="field">
+            <label>Expected Min Collateral Raw Units</label>
+            <input id="v-tok-amt" type="number" min="1" value="1" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn green" onclick="runBuyerVerifier()">Verify Fresh On-Chain Bond Before Cash</button>
+          <button class="btn secondary sm" onclick="fillMyErgoAddr('v-ergo-addr')">Use Connected Wallet</button>
+        </div>
+        <div id="verify-result"></div>
+      </div>
+
+      <!-- 2B: TAKE OPEN OFFER (MODE 2, 0b) -->
+      <div class="card">
+        <h3>B. Take Remote P2P Open Offer (<code>0b</code> · State 0 → 1)</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          Verifies the target box is unspent and matches the exact compiled <code>CashToBtcOnrampOffer</code> ErgoTree for your Relay NFT before requesting a Nautilus signature. Pins <code>minBtcHeight = relayTip + 1</code> via <code>dataInputs(0)</code>.
+        </p>
+        <div class="form-grid">
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Open Offer Box ID (state = 0)</label>
+            <input id="b-take-box-id" type="text" placeholder="Paste OPEN_OFFER boxId..." />
+          </div>
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Your Brand-New Unused Bitcoin Mainnet Address (Unique Per Order!)</label>
+            <input id="b-take-btc-addr" type="text" placeholder="bc1q... / bc1p... / 1... / 3..." oninput="previewBtcAddress('b-take-btc-addr','b-take-btc-hint')" />
+            <span id="b-take-btc-hint" class="mono-sm"></span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="runBuyerTakeOffer(true)">Sign &amp; Broadcast via Nautilus</button>
+          <button class="btn secondary" onclick="runBuyerTakeOffer(false)">Inspect EIP-12 JSON (Nautilus Connected)</button>
+        </div>
+        <pre id="b-take-log">Connect Nautilus to build and sign 0b BuyerTakeOffer (verifies exact Offer ErgoTree &amp; fresh height).</pre>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:16px;">
+      <!-- 2C: ZERO-ERG BUYER NON-DELIVERY FALLBACK CLAIM (2b, 0 B PROOF!) -->
+      <div class="card">
+        <h3>C. Zero-ERG Buyer Non-Delivery Fallback Claim (<code>2b</code> · 0 B Proof!)</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          If no BTC SPV proof settles before <code>btcDeadline</code> (<code>HEIGHT &ge; btcDeadline</code>), claim <strong>100% of <code>rsBTC</code> or <code>USE</code> collateral</strong> directly to your Ergo address.
+          <strong>Works even with a brand-new <code>0.000 ERG</code> wallet and NO Nautilus extension</strong> (deducts canonical <code>0.0011 ERG</code> miner fee from the lock box ERG buffer, lossless BigInt JSON, <code>proofBytes = 0 B</code>!).
+        </p>
+        <div class="form-grid">
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Expired Lock Box ID (state = 2, HEIGHT &ge; btcDeadline)</label>
+            <input id="b-claim-box-id" type="text" placeholder="Paste CashToBtcOnrampLock boxId..." />
+          </div>
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Buyer Payout Ergo Address (must match R9 hash)</label>
+            <input id="b-claim-ergo-addr" type="text" placeholder="3... (Testnet) or 9... (Mainnet)" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn green" onclick="runZeroErgFallbackClaim(true)">Broadcast 0-ERG Claim Directly (No Wallet Needed!)</button>
+          <button class="btn secondary" onclick="runZeroErgFallbackClaim(false)">Build &amp; Inspect Lossless Signed JSON</button>
+        </div>
+        <pre id="b-claim-log">Ready for permissionless 0-ERG non-delivery claim once live Ergo HEIGHT >= btcDeadline.</pre>
+      </div>
+
+      <!-- 2D: COOP INSTANT RELEASE (2c) & PENDING UNWIND / CANCEL (1b) -->
+      <div class="card">
+        <h3>D. Coop Instant Release (<code>2c</code>) &amp; Pending Unwind / Timeout (<code>1b</code>)</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          <strong>Coop Instant Release (<code>2c</code>):</strong> Received your BTC and want to release Seller's collateral early? Sign with Nautilus (<code>proveDlog(buyerPk)</code>).
+          <br />
+          <strong>Unwind / No-Cash Timeout (<code>1b</code>):</strong> Unwind an expired (<code>0 B</code> permissionless!) or cancelled <code>PENDING_CASH</code> box — returns 100% tokens to Seller + 100% <code>buyerBondNano</code> to Buyer.
+        </p>
+        <div class="form-grid">
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Target Box ID (Lock box for 2c, or Pending state-1 box for 1b)</label>
+            <input id="b-coop-box-id" type="text" placeholder="Paste boxId..." />
+          </div>
+          <div class="field">
+            <label>Seller Payout Ergo Address (must match R8 hash)</label>
+            <input id="b-coop-seller-addr" type="text" placeholder="3... or 9..." />
+          </div>
+          <div class="field">
+            <label>Buyer Bond Refund Address (for 1b when bond &gt; 0, matches R9)</label>
+            <input id="b-coop-buyer-addr" type="text" placeholder="3... or 9..." />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="runCoopInstantRelease()">Coop Release 2c (Nautilus Sign)</button>
+          <button class="btn secondary" onclick="runNoCashUnwind(false)">Permissionless Timeout 1b (0 B!)</button>
+          <button class="btn danger sm" onclick="runNoCashUnwind(true)">Early Buyer Cancel 1b (Nautilus)</button>
+        </div>
+        <pre id="b-coop-log">Enter target boxId and matching Seller/Buyer addresses.</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 3: SELLER / LP — LOCK COLLATERAL & 1-CLICK SPV UNLOCK                 -->
+  <!-- ========================================================================= -->
+  <section id="tab-seller" class="panel">
+    <h2>Seller / Liquidity Provider Desk — Lock rsBTC / USE &amp; SPV BTC Delivery Unlock</h2>
+
+    <div class="grid2">
+      <!-- 3A: CREATE DIRECT CASH LOCK (MODE 1) OR OPEN OFFER (MODE 2) -->
+      <div class="card">
+        <h3>A. Lock Collateral (Mode 1 Direct Cash Desk or Mode 2 P2P Offer)</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>Onramp Mode</label>
+            <select id="s-mode" onchange="toggleSellerModeFields()">
+              <option value="direct" selected>Mode 1 — Direct Cash Desk (Instant State 2 Lock)</option>
+              <option value="offer">Mode 2 — Remote P2P Open Offer (State 0)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Collateral Asset Preset</label>
+            <select id="s-token-preset" onchange="onTokenPresetChange()">
+              <option value="rsBTC">rsBTC / t-rsBTC — Wrapped BTC (dec=8)</option>
+              <option value="USE">USE / t-USE — Unfreezable DexyUSD (dec=3)</option>
+              <option value="custom">Custom Native Token ID</option>
+              <option value="erg_only">ERG-Only Collateral (No Native Token)</option>
+            </select>
+          </div>
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Collateral Token ID (64 hex — leave empty for ERG-only)</label>
+            <input id="s-token-id" type="text" placeholder="64-hex token ID" oninput="updateCollateralPreview()" />
+          </div>
+          <div class="field">
+            <label>Collateral Amount (Exact Decimals)</label>
+            <input id="s-token-human" type="text" value="0.11705478" oninput="updateCollateralPreview()" />
+          </div>
+          <div class="field">
+            <label>Token Decimals</label>
+            <input id="s-token-dec" type="number" min="0" max="12" value="8" oninput="updateCollateralPreview()" />
+          </div>
+          <div class="field">
+            <label>Promised BTC Delivery (satoshis)</label>
+            <input id="s-min-sats" type="number" min="1" value="11705478" oninput="updateCollateralPreview()" />
+          </div>
+          <div class="field">
+            <label>Required BTC Confirmations (1..12)</label>
+            <input id="s-min-confs" type="number" min="1" max="12" value="3" oninput="updateCollateralPreview()" />
+          </div>
+          <div class="field">
+            <label>Box ERG Buffer (nanoERG, &ge; 3,000,000)</label>
+            <input id="s-base-erg" type="number" min="3000000" value="10000000" />
+          </div>
+          <div class="field">
+            <label>BTC Settlement Window (Ergo blocks, 1..2160)</label>
+            <input id="s-btc-win" type="number" min="24" max="2160" value="72" oninput="updateCollateralPreview()" />
+          </div>
+        </div>
+
+        <div id="s-collateral-hint" class="callout" style="font-size:12.5px;"></div>
+
+        <!-- Mode 1 Direct Cash Desk Fields -->
+        <div id="s-direct-fields" class="form-grid" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Buyer's Fresh Bitcoin Mainnet Address (Mode 1 Direct)</label>
+            <input id="s-buyer-btc" type="text" placeholder="bc1q... / bc1p... / 1... / 3..." oninput="previewBtcAddress('s-buyer-btc','s-buyer-btc-hint')" />
+            <span id="s-buyer-btc-hint" class="mono-sm"></span>
+          </div>
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Buyer's Ergo Fallback Address (P2PK — Mode 1 Direct)</label>
+            <input id="s-buyer-ergo" type="text" placeholder="3... (Testnet) or 9... (Mainnet)" />
+          </div>
+          <div class="field">
+            <label>Anti-Replay minBtcHeight (auto = Relay Tip + 1)</label>
+            <input id="s-min-btc-h" type="number" min="0" value="977929" />
+          </div>
+        </div>
+
+        <!-- Mode 2 Open Offer Fields -->
+        <div id="s-offer-fields" class="form-grid hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <div class="field">
+            <label>Buyer Anti-Grief Bond (nanoERG; 0 or &ge; 1,000,000)</label>
+            <input id="s-buyer-bond" type="number" min="0" value="50000000" />
+          </div>
+          <div class="field">
+            <label>Cash Payment Window (Ergo blocks, 2..2160)</label>
+            <input id="s-cash-win" type="number" min="2" max="2160" value="36" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" onclick="runSellerCreate(true)">Sign &amp; Lock via Nautilus</button>
+          <button class="btn secondary" onclick="runSellerCreate(false)">Inspect EIP-12 JSON (Nautilus Connected)</button>
+        </div>
+        <pre id="s-create-log">Connect Seller's Nautilus wallet to lock rsBTC / USE collateral (enforces exact contract bounds &amp; live Relay NFT).</pre>
+      </div>
+
+      <!-- 3B & 3C: MANAGE OFFERS + 1-CLICK SPV UNLOCK -->
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card">
+          <h3>B. Manage Offers: Confirm Cash (<code>1a</code>) or Cancel Untaken (<code>0a</code>)</h3>
+          <div class="form-grid">
+            <div class="field" style="grid-column:1 / -1;">
+              <label>Offer / Pending Box ID</label>
+              <input id="s-mgr-box-id" type="text" placeholder="Paste state-0 or state-1 boxId..." />
+            </div>
+            <div class="field" style="grid-column:1 / -1;">
+              <label>Buyer Ergo Address (required for 1a bond refund when bond &gt; 0)</label>
+              <input id="s-mgr-buyer-addr" type="text" placeholder="Must match pending box R9 hash" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn green" onclick="runSellerConfirmCash()">Confirm Cash 1a → Lock &amp; Refund Bond</button>
+            <button class="btn danger sm" onclick="runSellerCancelOffer()">Cancel Untaken 0a</button>
+          </div>
+          <pre id="s-mgr-log">Paste an offer boxId from the Order Book to confirm fiat cash arrival (1a) or cancel (0a).</pre>
+        </div>
+
+        <div class="card">
+          <h3>C. 1-Click SPV Native BTC Delivery Unlock (<code>2a</code> · 0 B Proof!)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+            Reconstructs the live <code>BitcoinHeaderRelay</code> AVL+ tree from its on-chain history, <strong>verifies bit-for-bit equality against the live Relay box <code>R8</code> digest</strong>, checks <code>relayTip &ge; H + minConfs - 1</code> and canonical stripped-tx bounds (<code>1..16</code> ins/outs, <code>depth &le; 16</code>, <code>&ne; 64 B</code>), and broadcasts a <strong>0 B proof</strong> self-funded unlock!
+          </p>
+          <div class="form-grid">
+            <div class="field" style="grid-column:1 / -1;">
+              <label>Locked Collateral Box ID (state = 2, HEIGHT &lt; btcDeadline)</label>
+              <input id="s-spv-box-id" type="text" placeholder="Paste CashToBtcOnrampLock boxId..." />
+            </div>
+            <div class="field" style="grid-column:1 / -1;">
+              <label>Bitcoin Mainnet Payment TxID (64 hex, 1..16 ins/outs)</label>
+              <input id="s-spv-btc-txid" type="text" value="cb3602149352a47b75497a1022a2f05ec69b8bc10e47c35e8753c37d6ecc5e7f" />
+            </div>
+            <div class="field">
+              <label>BTC Output Index (<code>vout</code>, blank = auto-match R4)</label>
+              <input id="s-spv-vout" type="number" min="0" max="15" value="0" />
+            </div>
+            <div class="field">
+              <label>Seller Payout Ergo Address (matches R8)</label>
+              <input id="s-spv-seller-addr" type="text" placeholder="3... or 9..." />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" onclick="runSpvUnlock(false)">1. Verify Live Relay R8 &amp; Build 0 B Unlock Tx</button>
+            <button class="btn green" id="btn-broadcast-spv" onclick="runSpvUnlock(true)" disabled>2. Broadcast 0 B SPV Unlock Directly</button>
+          </div>
+          <pre id="s-spv-log">Paste lockBoxId + confirmed Bitcoin Mainnet txid. Note: payment tx MUST have 1..16 inputs, 1..16 outputs, and &ne; 64 stripped bytes.</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 4: TRUST BOUNDARIES, SECURITY AUDIT & LIVE MINED TESTNET PROOFS       -->
+  <!-- ========================================================================= -->
+  <section id="tab-security" class="panel">
+    <h2>Protocol Security, Fiat-Leg Trust Boundaries &amp; Live Mined Ergo Testnet Proofs</h2>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Honest Trust Boundaries (What L1 Proves vs Fiat / Relay Scope)</h3>
+        <table>
+          <thead><tr><th>Layer</th><th>Exact Property &amp; Honest Scope</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Ergo L1 Consensus (Proven)</strong></td><td>Once in <code>state = 2 (CashToBtcOnrampLock)</code>, Seller <strong>cannot</strong> unlock collateral without proving native BTC delivery (<code>&ge; minSats</code>, exact <code>R4</code>, <code>&ge; minConfs</code>, <code>btcHeight &ge; minBtcHeight</code>, paired CVE-2017-12842 coinbase depth, exact 2016-block Bitcoin retarget) before <code>btcDeadline</code> — otherwise Buyer claims <strong>100% of <code>rsBTC</code> / <code>USE</code></strong> at <code>HEIGHT &ge; btcDeadline</code> with <strong>0 ERG &amp; 0 oracle</strong>.</td></tr>
+            <tr><td><strong>Mode 1 (Direct Cash Desk)</strong></td><td>Attended / face-to-face cash exchange. Buyer verifies state 2 (unspent, confirmed, matching <code>R7</code> &amp; <code>R9</code>) before paying cash. Seller has operational exposure only during the handoff window between locking state 2 and receiving cash.</td></tr>
+            <tr><td><strong>Mode 2 (Remote P2P Wire)</strong></td><td>Buyer deposits refundable Ergo anti-grief bond (<code>0 → 1</code>). Returning 100% of the bond on timeout (<code>1b</code>) removes bond-theft extortion, but off-chain bank wires cannot be verified by L1 — Mode 2 still requires Seller reputation/trust to sign <code>1a SellerConfirmCash</code> after receiving fiat.</td></tr>
+            <tr><td><strong>Settlement &amp; BTC Tx Bounds</strong></td><td><code>btcDeadline</code> measures <em>Ergo SPV proof settlement</em> (disjoint: <code>2a: HEIGHT &lt; btcDeadline</code>; <code>2b: HEIGHT &ge; btcDeadline</code>). Operational cutoff: broadcast BTC at least <code>max(24, minConfs×6 + 12)</code> Ergo blocks before <code>btcDeadline</code>, using a standard BTC tx with <code>1..16</code> inputs, <code>1..16</code> outputs, and <code>&ne; 64</code> stripped bytes.</td></tr>
+            <tr><td><strong>Address Uniqueness</strong></td><td><code>minBtcHeight &ge; relayTip + 1</code> blocks historical replay, and the UI checks active locks for duplicate destinations — always use a fresh unique BTC address per order!</td></tr>
+            <tr><td><strong>Relay Reorg Scope</strong></td><td><code>BitcoinHeaderRelay</code> verifies exact Bitcoin Core 2016-block retargets (tested on Mainnet <code>#32,256</code>) and authenticates <code>6..10</code> overlapping MTP timestamps against <code>SELF.R6</code> on reorgs. Single-tx reorg is bounded to forks up to <code>5</code> blocks deep within the active 2016-block difficulty epoch; deeper or cross-epoch reorgs are outside this reference relay's single-tx scope.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>Verified Collateral Assets, Sizes &amp; Live Block <code>#671,615</code> Proofs</h3>
+        <table>
+          <thead><tr><th>Asset / Contract</th><th>Exact On-Chain Reference &amp; Audit Status</th></tr></thead>
+          <tbody>
+            <tr><td><strong><code>rsBTC</code> (Mainnet)</strong></td><td><code>7a51950e5f548549ec1aa63ffdc38279505b11e7e803d01bcf8347e0123c88b0</code> (Rosen Bridge, <code>dec = 8</code>; subject to Rosen bridge peg/redemption assumptions)</td></tr>
+            <tr><td><strong><code>USE</code> (Mainnet)</strong></td><td><code>a55b8735ed1a99e46c2c89f8994aacdf4b1109bdcf682f1e5b34479c6e392669</code> (DexyUSD, <code>dec = 3</code>; 110–130% reduces moderate BTC-move default risk, does not eliminate extreme tail moves)</td></tr>
+            <tr><td><code>BitcoinHeaderRelay</code></td><td>Tree <code>3,413 B</code> · Worst box <code>3,667 B / 4,096 B</code> · <code>0 ERROR</code> · Exact retarget <code>#32,256</code> + <code>SELF.R6</code> reorg MTP auth</td></tr>
+            <tr><td><code>CashToBtcOnrampLock</code></td><td>Tree <code>3,104 B</code> · Worst box <code>3,437 B / 4,096 B</code> · <code>0 ERROR</code> · <code>INPUTS(0).id == SELF.id</code></td></tr>
+            <tr><td><code>CashToBtcOnrampOffer</code></td><td>Tree <code>1,396 B</code> · Worst box <code>1,736 B / 4,096 B</code> · <code>0 ERROR, 0 WARNING</code> · Disjoint <code>1a/1b</code></td></tr>
+          </tbody>
+        </table>
+
+        <div class="callout ok" style="margin-top:12px;">
+          <strong>✔ 10 / 10 LIVE ERGO TESTNET PROOFS MINED IN BLOCK <code>#671,615</code> (Real BTC Mainnet SegWit <code>#977,926</code> <code>bc1q0y356c…</code> · <code>0.11705478 BTC</code> · Merkle Depth 7!):</strong>
+          <ul style="margin:6px 0 0 18px;padding:0;font-size:12.2px;">
+            <li>Relay Singleton NFT (live @ BTC <code>#977,928</code>): <code>8c075db677a2c4f46a4852026a76d66bf9f108f7ca04ae16cac71445056f056f</code></li>
+            <li>Mode 2 <code>0b BuyerTakeOffer</code> (<code>+0.05 tERG</code> bond, <code>minBtcH=977,926</code>, <code>cost=1,267</code>): <a href="https://testnet.ergoplatform.com/en/transactions/d90c25532b19c505ffc16d09f346f13beb6b7bacc7a48364db8ef178b93608a6" target="_blank" rel="noopener"><code>d90c2553…08a6</code> ↗</a></li>
+            <li>Mode 2 <code>1a SellerConfirmCash</code> (locks <code>1,000.000 t-USE</code> + refunds <code>0.05 tERG</code> bond, <code>cost=975</code>): <a href="https://testnet.ergoplatform.com/en/transactions/992c1e04a4cdda60a56d5af225aaf8804f4d0702e72e67acdb0262bde9fb1059" target="_blank" rel="noopener"><code>992c1e04…1059</code> ↗</a></li>
+            <li>Relay BTC <code>#977,926..#977,928</code> (<code>cost=3,760</code>, <strong>0 B proof</strong>): <a href="https://testnet.ergoplatform.com/en/transactions/c72d476685fff98d5c943d0ea35136c54c7e0c50c87ae645ebdafd39f832ae9c" target="_blank" rel="noopener"><code>c72d4766…ae9c</code> ↗</a></li>
+            <li><strong>★ Mode 2 <code>2a SPV Unlock</code> (<code>cost=3,541</code>, 0 B proof, Seller recovers <code>1,000.000 t-USE</code>):</strong> <a href="https://testnet.ergoplatform.com/en/transactions/b3164005dc47f0b42bea734aed98642265f1f22072a066a6659a940d329e6e45" target="_blank" rel="noopener"><code>b3164005…6e45</code> ↗</a></li>
+            <li><strong>★ Mode 1 <code>2b 0.000 ERG Buyer Fallback</code> (<code>cost=1,791</code>, 0 B proof, 0-ERG wallet receives <code>1.00000000 t-rsBTC</code>, 0 oracle!):</strong> <a href="https://testnet.ergoplatform.com/en/transactions/301fe56747f222c57ded89e2b8177471562718c6f482a488ac62872f153805de" target="_blank" rel="noopener"><code>301fe567…05de</code> ↗</a></li>
+            <li>Live <code>ergo-6.1.3</code> attacks rejected <strong><code>HTTP 400</code></strong>: <code>t-USE</code> token-stripping (<code>2a</code>), early fallback (<code>2b</code>), wrong <code>vout=1</code> (<code>2a</code>).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Standalone Cash-to-BTC Secured Onramp ·
+  <a href="https://github.com/a-shannon/ergo-bitcoin-spv">github.com/a-shannon/ergo-bitcoin-spv</a> ·
+  <a href="./index.html">Bitcoin SPV Relay Lab</a> ·
+  Zero external dependencies · MIT License · Not externally audited for live mainnet funds.
+</footer>
+
+<script src="./ergo-avl-prover.js"></script>
+<script src="./ergo-btc-spv-sdk.js"></script>
+<script src="./ergo-btc-onramp-sdk.js"></script>
+<script>
+"use strict";
+
+const NET_DEFAULTS = {
+  testnet: {
+    api: "https://api-testnet.ergoplatform.com",
+    explorerWeb: "https://testnet.ergoplatform.com/en",
+    relayNft: "8c075db677a2c4f46a4852026a76d66bf9f108f7ca04ae16cac71445056f056f",
+    tUseId: "46d68648e214b9bd9a66b4ca430c60898c514e0d89a4dabe90c7ceae381eedee",
+    tRsBtcId: "b76de876ffc5ba2d23074585ec66738b9122b8a6871b1c4eb4fccc896cec5907"
+  },
+  mainnet: {
+    api: "https://api.ergoplatform.com",
+    explorerWeb: "https://explorer.ergoplatform.com/en",
+    relayNft: ""
+  }
+};
+
+const STATE = {
+  network: "testnet",
+  apiBase: NET_DEFAULTS.testnet.api,
+  apiSource: "not synced",
+  ergoHeight: 0,
+  relayNft: NET_DEFAULTS.testnet.relayNft,
+  relayBox: null,
+  relayBtcTip: null,
+  offerBoxes: [],
+  lockBoxes: [],
+  wallet: null,
+  preparedSpvUnlock: null
+};
+
+function isHex64(s) { return /^[0-9a-f]{64}$/i.test(String(s || "").trim()); }
+
+function escHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  if (btn) btn.classList.add("active");
+}
+
+function setTxResult(logEl, heading, rawTxId) {
+  const txId = String(rawTxId || "").trim().toLowerCase();
+  logEl.textContent = "";
+  logEl.appendChild(document.createTextNode(heading + "\ntxId: "));
+  if (isHex64(txId)) {
+    const a = document.createElement("a");
+    a.href = NET_DEFAULTS[STATE.network].explorerWeb + "/transactions/" + txId;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = txId;
+    logEl.appendChild(a);
+  } else {
+    logEl.appendChild(document.createTextNode("(unexpected non-64-hex response: " + txId.slice(0, 80) + ")"));
+  }
+}
+
+function formatUnits(rawBigInt, decimals) {
+  const neg = rawBigInt < 0n;
+  const x = neg ? -rawBigInt : rawBigInt;
+  if (decimals <= 0) return (neg ? "-" : "") + x.toString();
+  const scale = 10n ** BigInt(decimals);
+  const whole = x / scale;
+  const frac = (x % scale).toString().padStart(decimals, "0");
+  return (neg ? "-" : "") + whole.toString() + "." + frac;
+}
+
+/** Strict decimal parser: rejects excess fractional digits instead of silently truncating! */
+function parseUnitsStrict(humanStr, decimals) {
+  const clean = String(humanStr || "").trim();
+  if (!/^\d+(\.\d+)?$/.test(clean)) throw new Error("Invalid numeric amount: " + clean);
+  const parts = clean.split(".");
+  const frac = parts[1] || "";
+  if (frac.length > decimals) {
+    throw new Error(`Too many decimal places (${frac.length}) for token with ${decimals} decimals — refusing to silently truncate!`);
+  }
+  const whole = BigInt(parts[0] || "0");
+  const fracPadded = frac.padEnd(decimals, "0");
+  return whole * (10n ** BigInt(decimals)) + BigInt(fracPadded || "0");
+}
+
+function labelToken(tokenId, rawAmt) {
+  const tid = String(tokenId || "").toLowerCase();
+  const M = window.ErgoBtcOnrampSdk.MAINNET_COLLATERAL_TOKENS;
+  if (tid === M.rsBTC.tokenId) return `${formatUnits(BigInt(rawAmt), 8)} rsBTC`;
+  if (tid === M.USE.tokenId) return `${formatUnits(BigInt(rawAmt), 3)} USE`;
+  if (tid === NET_DEFAULTS.testnet.tRsBtcId) return `${formatUnits(BigInt(rawAmt), 8)} t-rsBTC`;
+  if (tid === NET_DEFAULTS.testnet.tUseId) return `${formatUnits(BigInt(rawAmt), 3)} t-USE`;
+  return `${rawAmt} raw (${tid.slice(0, 10)}...)`;
+}
+
+// --- Zero-Dependency Lossless Ergo Node / Explorer REST Client ---
+async function fetchJsonLossless(url, opts = {}) {
+  const r = await fetch(url, opts);
+  const txt = await r.text();
+  if (!r.ok) {
+    throw new Error(`HTTP ${r.status} from ${url}: ${txt.slice(0, 260)}`);
+  }
+  return window.ErgoBtcOnrampSdk.parseLosslessApiJson(txt);
+}
+
+async function fetchHeight(apiBase) {
+  const base = apiBase.replace(/\/+$/, "");
+  try {
+    const d = await fetchJsonLossless(`${base}/api/v1/networkState`);
+    return { height: Number(d.height), source: "explorer" };
+  } catch (_) {
+    const info = await fetchJsonLossless(`${base}/info`);
+    return { height: Number(info.fullHeight || info.headersHeight || 0), source: "node" };
+  }
+}
+
+function normalizeApiBox(b, opts = {}) {
+  const regs = {};
+  for (const [k, v] of Object.entries(b.additionalRegisters || {})) {
+    regs[k] = typeof v === "string" ? v : (v && v.serializedValue ? v.serializedValue : String(v));
+  }
+  const spentTx = b.spentTransactionId !== undefined ? b.spentTransactionId : (opts.forceUnspent ? null : undefined);
+  return {
+    boxId: b.boxId,
+    transactionId: b.transactionId,
+    index: Number(b.index != null ? b.index : 0),
+    ergoTree: b.ergoTree,
+    creationHeight: Number(b.creationHeight),
+    inclusionHeight: b.inclusionHeight != null ? Number(b.inclusionHeight) : (b.settlementHeight != null ? Number(b.settlementHeight) : null),
+    spentTransactionId: spentTx || null,
+    isUnspent: spentTx ? false : (opts.forceUnspent ? true : (b.spentTransactionId === null)),
+    value: BigInt(b.value).toString(),
+    assets: (b.assets || []).map(a => ({ tokenId: a.tokenId, amount: BigInt(a.amount).toString() })),
+    additionalRegisters: regs
+  };
+}
+
+/**
+ * Queries unspent boxes using short 64-hex Explorer templateHash (NEVER 4,246-char P2S URL!)
+ * with pagination up to 200 boxes, filtered strictly to `exactTreeHex`; falls back to Node POST.
+ */
+async function fetchUnspentByContract(templateHash, exactTreeHex, p2sAddress, apiBase) {
+  const base = apiBase.replace(/\/+$/, "");
+  const normExact = exactTreeHex.toLowerCase();
+  try {
+    const matched = [];
+    const pageSize = 50;
+    for (let offset = 0; offset < 200; offset += pageSize) {
+      const d = await fetchJsonLossless(
+        `${base}/api/v1/boxes/unspent/byErgoTreeTemplateHash/${templateHash}?offset=${offset}&limit=${pageSize}`
+      );
+      const items = d.items || [];
+      for (const raw of items) {
+        if (String(raw.ergoTree || "").toLowerCase() === normExact) {
+          matched.push(normalizeApiBox(raw, { forceUnspent: true }));
+        }
+      }
+      if (items.length < pageSize) break;
+    }
+    return matched;
+  } catch (_) {
+    const arr = await fetchJsonLossless(`${base}/blockchain/box/unspent/byAddress?offset=0&limit=50`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(p2sAddress)
+    });
+    const list = Array.isArray(arr) ? arr : (arr.items || []);
+    return list
+      .filter(raw => String(raw.ergoTree || "").toLowerCase() === normExact)
+      .map(raw => normalizeApiBox(raw, { forceUnspent: true }));
+  }
+}
+
+async function fetchUnspentByTokenId(tokenId, apiBase) {
+  const base = apiBase.replace(/\/+$/, "");
+  try {
+    const d = await fetchJsonLossless(`${base}/api/v1/boxes/unspent/byTokenId/${encodeURIComponent(tokenId)}?limit=5`);
+    return (d.items || []).map(b => normalizeApiBox(b, { forceUnspent: true }));
+  } catch (_) {
+    const arr = await fetchJsonLossless(`${base}/blockchain/box/unspent/byTokenId/${encodeURIComponent(tokenId)}?offset=0&limit=5`);
+    return (Array.isArray(arr) ? arr : (arr.items || [])).map(b => normalizeApiBox(b, { forceUnspent: true }));
+  }
+}
+
+async function fetchAllByTokenId(tokenId, apiBase) {
+  const base = apiBase.replace(/\/+$/, "");
+  try {
+    const d = await fetchJsonLossless(`${base}/api/v1/boxes/byTokenId/${encodeURIComponent(tokenId)}?limit=100`);
+    return (d.items || []).map(b => normalizeApiBox(b));
+  } catch (_) {
+    const arr = await fetchJsonLossless(`${base}/blockchain/box/byTokenId/${encodeURIComponent(tokenId)}?offset=0&limit=100`);
+    return (Array.isArray(arr) ? arr : (arr.items || [])).map(b => normalizeApiBox(b));
+  }
+}
+
+/**
+ * Fetches a box by ID while PRESERVING exact spend status (`spentTransactionId`) and `inclusionHeight`!
+ * For Ergo Nodes (which omit `spentTransactionId` on `/blockchain/box/byId`), also probes `/utxo/byId`!
+ */
+async function fetchBoxWithStatus(boxId, apiBase) {
+  const base = apiBase.replace(/\/+$/, "");
+  const clean = String(boxId || "").trim().toLowerCase();
+  if (!isHex64(clean)) throw new Error("boxId must be 64 hex chars");
+  try {
+    const d = await fetchJsonLossless(`${base}/api/v1/boxes/${clean}`);
+    return normalizeApiBox(d);
+  } catch (_) {
+    const hist = await fetchJsonLossless(`${base}/blockchain/box/byId/${clean}`);
+    let isLiveUnspent = false;
+    try {
+      await fetchJsonLossless(`${base}/utxo/byId/${clean}`);
+      isLiveUnspent = true;
+    } catch (_) {
+      isLiveUnspent = false;
+    }
+    const norm = normalizeApiBox(hist, { forceUnspent: isLiveUnspent });
+    if (!isLiveUnspent && !norm.spentTransactionId) {
+      norm.isUnspent = false;
+      norm.spentTransactionId = "spent-not-in-utxo-set";
+    }
+    return norm;
+  }
+}
+
+/** Submits exact lossless signed JSON string (never re-serialized through JS Number!). */
+async function submitSignedTxJson(signedTxJsonStr, apiBase) {
+  const base = apiBase.replace(/\/+$/, "");
+  const postRaw = async (url) => {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: signedTxJsonStr
+    });
+    const txt = await r.text();
+    if (!r.ok) throw new Error(`HTTP ${r.status}: ${txt.slice(0, 260)}`);
+    try {
+      const parsed = JSON.parse(txt);
+      return typeof parsed === "string" ? parsed : (parsed.id || parsed.txId || txt);
+    } catch (_) {
+      return txt.replace(/^"|"$/g, "").trim();
+    }
+  };
+  try {
+    return await postRaw(`${base}/api/v1/mempool/transactions/submit`);
+  } catch (_) {
+    return await postRaw(`${base}/transactions`);
+  }
+}
+
+// --- Configuration Invalidation & Network Switch ---
+function invalidateCachedChainState() {
+  STATE.ergoHeight = 0;
+  STATE.apiSource = "not synced";
+  STATE.relayBox = null;
+  STATE.relayBtcTip = null;
+  STATE.offerBoxes = [];
+  STATE.lockBoxes = [];
+  STATE.preparedSpvUnlock = null;
+  document.getElementById("st-ergo-h").textContent = "—";
+  document.getElementById("st-api-src").textContent = "not synced";
+  document.getElementById("st-btc-tip").textContent = "—";
+  document.getElementById("st-btc-box").textContent = "click Sync";
+  document.getElementById("btn-broadcast-spv").disabled = true;
+  document.getElementById("list-offers").innerHTML = `<p class="mono-sm">Config changed — click Sync Chain &amp; Order Book.</p>`;
+  document.getElementById("list-locks").innerHTML = `<p class="mono-sm">Config changed — click Sync Chain &amp; Order Book.</p>`;
+}
+
+function onConfigMutated() {
+  invalidateCachedChainState();
+  refreshContractAddresses();
+}
+
+function onNetworkChange() {
+  const net = document.getElementById("cfg-network").value;
+  STATE.network = net;
+  document.getElementById("cfg-api").value = NET_DEFAULTS[net].api;
+  document.getElementById("cfg-relay-nft").value = NET_DEFAULTS[net].relayNft;
+  const badge = document.getElementById("net-mode-badge");
+  const warn = document.getElementById("mainnet-caution");
+  if (net === "mainnet") {
+    badge.textContent = "ERGO MAINNET (UNAUDITED)";
+    badge.className = "badge";
+    warn.classList.remove("hidden");
+  } else {
+    badge.textContent = "ERGO TESTNET (SAFE DEFAULT)";
+    badge.className = "badge warn";
+    warn.classList.add("hidden");
+  }
+  STATE.wallet = null;
+  document.getElementById("st-wallet").textContent = "Not connected (re-connect for " + net + ")";
+  document.getElementById("btn-connect-wallet").textContent = "Connect Nautilus";
+  document.getElementById("btn-connect-wallet").className = "btn sm";
+  invalidateCachedChainState();
+  onTokenPresetChange();
+  refreshContractAddresses();
+}
+
+function refreshContractAddresses() {
+  const sdk = window.ErgoBtcOnrampSdk;
+  STATE.apiBase = document.getElementById("cfg-api").value.trim().replace(/\/+$/, "");
+  STATE.relayNft = document.getElementById("cfg-relay-nft").value.trim().toLowerCase();
+  if (isHex64(STATE.relayNft) && STATE.relayNft !== sdk.SENTINEL_NFT_HEX) {
+    const offerHex = sdk.onrampOfferErgoTreeHex(STATE.relayNft);
+    const lockHex = sdk.onrampLockErgoTreeHex(STATE.relayNft);
+    document.getElementById("st-offer-p2s").textContent = sdk.encodeErgoP2S(offerHex, STATE.network);
+    document.getElementById("st-lock-p2s").textContent = sdk.encodeErgoP2S(lockHex, STATE.network);
+  } else {
+    document.getElementById("st-offer-p2s").textContent = "Enter a real deployed 64-hex Relay Singleton NFT";
+    document.getElementById("st-lock-p2s").textContent = "Enter a real deployed 64-hex Relay Singleton NFT";
+  }
+}
+
+async function syncRelayAndHeight() {
+  refreshContractAddresses();
+  const sdk = window.ErgoBtcOnrampSdk;
+  const h = await fetchHeight(STATE.apiBase);
+  STATE.ergoHeight = h.height;
+  STATE.apiSource = h.source;
+  document.getElementById("st-ergo-h").textContent = "#" + h.height.toLocaleString();
+  document.getElementById("st-api-src").textContent = h.source;
+
+  if (isHex64(STATE.relayNft) && STATE.relayNft !== sdk.SENTINEL_NFT_HEX) {
+    const relayBoxes = await fetchUnspentByTokenId(STATE.relayNft, STATE.apiBase);
+    if (relayBoxes.length) {
+      STATE.relayBox = relayBoxes[0];
+      const meta = sdk.decodeLongArrayConst(STATE.relayBox.additionalRegisters.R5);
+      STATE.relayBtcTip = Number(meta[0]);
+      document.getElementById("st-btc-tip").textContent = "#" + STATE.relayBtcTip.toLocaleString();
+      document.getElementById("st-btc-box").textContent = "box " + STATE.relayBox.boxId.slice(0, 10) + "...";
+      document.getElementById("s-min-btc-h").value = String(STATE.relayBtcTip + 1);
+    } else {
+      STATE.relayBox = null;
+      STATE.relayBtcTip = null;
+      document.getElementById("st-btc-tip").textContent = "Not found";
+      document.getElementById("st-btc-box").textContent = "no unspent relay NFT on " + STATE.network;
+    }
+  }
+}
+
+async function refreshAll() {
+  try {
+    await syncRelayAndHeight();
+    await scanOrderBook();
+  } catch (e) {
+    document.getElementById("book-status").className = "callout bad";
+    document.getElementById("book-status").textContent = "Sync error: " + e.message;
+  }
+}
+
+async function connectNautilusWallet() {
+  try {
+    if (!window.ergoConnector || !window.ergoConnector.nautilus) {
+      throw new Error("Nautilus wallet extension not detected. Install Nautilus or use 0-ERG direct broadcast.");
+    }
+    const granted = await window.ergoConnector.nautilus.connect();
+    if (!granted) throw new Error("Nautilus connection rejected.");
+    const ergo = window.ergo;
+    const changeAddress = await ergo.get_change_address();
+    const dec = window.ErgoBtcOnrampSdk.decodeErgoAddress(changeAddress);
+    if (dec.network !== STATE.network) {
+      throw new Error(`Network mismatch! UI is set to ${STATE.network.toUpperCase()} but Nautilus is on ${dec.network.toUpperCase()}. Switch either Nautilus or the UI network selector.`);
+    }
+    const [utxos, balErg, height] = await Promise.all([
+      ergo.get_utxos(), ergo.get_balance("ERG"), ergo.get_current_height()
+    ]);
+    STATE.wallet = {
+      ergo, changeAddress, decoded: dec,
+      ergoTreeHex: dec.ergoTreeHex, pubKeyHex: dec.pubKeyHex, payHashHex: dec.payHashHex,
+      balanceNano: BigInt(balErg || 0), height: Number(height), utxos: utxos || []
+    };
+    STATE.ergoHeight = Math.max(STATE.ergoHeight, Number(height));
+    document.getElementById("st-ergo-h").textContent = "#" + STATE.ergoHeight.toLocaleString();
+    document.getElementById("st-wallet").textContent =
+      `${changeAddress.slice(0, 10)}... (${(Number(STATE.wallet.balanceNano) / 1e9).toFixed(4)} ERG, ${STATE.wallet.utxos.length} UTXOs)`;
+    document.getElementById("btn-connect-wallet").textContent = "Nautilus Connected ✔";
+    document.getElementById("btn-connect-wallet").className = "btn green sm";
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function refreshWalletUtxos() {
+  if (!STATE.wallet) throw new Error("Connect Nautilus first.");
+  const [utxos, height] = await Promise.all([
+    STATE.wallet.ergo.get_utxos(),
+    STATE.wallet.ergo.get_current_height()
+  ]);
+  STATE.wallet.utxos = utxos || [];
+  STATE.wallet.height = Number(height);
+  STATE.ergoHeight = Math.max(STATE.ergoHeight, Number(height));
+}
+
+function fillMyErgoAddr(inputId) {
+  if (!STATE.wallet) { alert("Connect Nautilus first."); return; }
+  document.getElementById(inputId).value = STATE.wallet.changeAddress;
+}
+
+// --- Live Order Book Scanner (Short Template-Hash Query + Delegated Listeners) ---
+async function scanOrderBook() {
+  refreshContractAddresses();
+  const sdk = window.ErgoBtcOnrampSdk;
+  const statusEl = document.getElementById("book-status");
+  try {
+    sdk.assertRealRelayNft(STATE.relayNft);
+  } catch (e) {
+    statusEl.className = "callout warn";
+    statusEl.textContent = e.message;
+    return;
+  }
+  const offerHex = sdk.onrampOfferErgoTreeHex(STATE.relayNft);
+  const lockHex = sdk.onrampLockErgoTreeHex(STATE.relayNft);
+  const offerP2s = sdk.encodeErgoP2S(offerHex, STATE.network);
+  const lockP2s = sdk.encodeErgoP2S(lockHex, STATE.network);
+  statusEl.className = "callout";
+  statusEl.textContent = "Querying live unspent boxes via short template hashes...";
+
+  let offerErr = null, lockErr = null;
+  let offers = [], locks = [];
+  await Promise.all([
+    fetchUnspentByContract(sdk.ONRAMP_OFFER_TEMPLATE_HASH, offerHex, offerP2s, STATE.apiBase)
+      .then(r => { offers = r; }).catch(e => { offerErr = e.message; }),
+    fetchUnspentByContract(sdk.ONRAMP_LOCK_TEMPLATE_HASH, lockHex, lockP2s, STATE.apiBase)
+      .then(r => { locks = r; }).catch(e => { lockErr = e.message; })
+  ]);
+  STATE.offerBoxes = offers;
+  STATE.lockBoxes = locks;
+  renderOffers(offers, offerErr);
+  renderLocks(locks, lockErr);
+
+  if (offerErr && lockErr) {
+    statusEl.className = "callout bad";
+    statusEl.textContent = `Order book scan failed: Offers (${offerErr}) | Locks (${lockErr})`;
+  } else if (offerErr || lockErr) {
+    statusEl.className = "callout warn";
+    statusEl.textContent = `Partial scan: ${offers.length} offer(s), ${locks.length} lock(s). Warning: ${offerErr || lockErr}`;
+  } else {
+    statusEl.className = "callout ok";
+    statusEl.innerHTML = `Scanned <strong>${offers.length}</strong> offer/pending box(es) and <strong>${locks.length}</strong> active locked bond(s) at Ergo height <strong>#${STATE.ergoHeight || "?"}</strong>.`;
+  }
+}
+
+function renderOffers(boxes, err) {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const el = document.getElementById("list-offers");
+  if (err) { el.innerHTML = `<p class="mono-sm" style="color:#fca5a5;">Offer scan error: ${escHtml(err)}</p>`; return; }
+  if (!boxes.length) { el.innerHTML = `<p class="mono-sm">No active state-0/state-1 offers at this Relay NFT.</p>`; return; }
+  el.innerHTML = boxes.filter(b => isHex64(b.boxId)).map(b => {
+    try {
+      const p = sdk.parseOfferBox(b);
+      const stLabel = p.state === 0 ? `<span class="pill info">STATE 0 · OPEN OFFER</span>` : `<span class="pill warn">STATE 1 · PENDING CASH</span>`;
+      const tokStr = p.tokens.length ? p.tokens.map(t => labelToken(t.tokenId, t.amount)).join(", ") : `${formatUnits(p.valueNano, 9)} ERG only`;
+      const rem = p.state === 1 && STATE.ergoHeight ? (p.cashWinOrDeadline - STATE.ergoHeight) : null;
+      const dlInfo = p.state === 0
+        ? `Cash window: ${p.cashWinOrDeadline} blks · BTC window: ${p.btcWindowBlocks} blks`
+        : `Cash deadline: #${p.cashWinOrDeadline}` + (rem !== null ? (rem > 0 ? ` (${rem} blks left)` : ` (EXPIRED — 0 B unwind ready!)`) : "");
+      const id = b.boxId.toLowerCase();
+      return `<div class="order-card">
+        <div class="order-head">${stLabel}<strong>${escHtml(tokStr)}</strong></div>
+        <div class="mono-sm">boxId: ${escHtml(id)}</div>
+        <div style="font-size:12.5px;margin-top:6px;">
+          BTC: <strong>${(Number(p.minSats)/1e8).toFixed(8)} BTC</strong> (${escHtml(p.minSats)} sats, ${p.minConfs} confs) ·
+          Bond: <strong>${escHtml(formatUnits(p.buyerBondNano, 9))} ERG</strong><br />
+          <span style="color:var(--muted);">${escHtml(dlInfo)}</span>
+        </div>
+        <div class="btn-row" style="margin:8px 0 0;">
+          ${p.state === 0
+            ? `<button class="btn sm" data-action="take" data-box-id="${id}">Take Offer (0b)</button>
+               <button class="btn secondary sm" data-action="manage" data-box-id="${id}">Seller Cancel (0a)</button>`
+            : `<button class="btn green sm" data-action="manage" data-box-id="${id}">Seller Confirm Cash (1a)</button>
+               <button class="btn secondary sm" data-action="unwind" data-box-id="${id}">Unwind / Timeout (1b)</button>`}
+        </div>
+      </div>`;
+    } catch (_) {
+      return `<div class="order-card"><span class="pill fail">Unparseable box ${escHtml(b.boxId.slice(0,12))}...</span></div>`;
+    }
+  }).join("");
+}
+
+function renderLocks(boxes, err) {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const el = document.getElementById("list-locks");
+  if (err) { el.innerHTML = `<p class="mono-sm" style="color:#fca5a5;">Lock scan error: ${escHtml(err)}</p>`; return; }
+  if (!boxes.length) { el.innerHTML = `<p class="mono-sm">No active state-2 locked bonds at this Relay NFT.</p>`; return; }
+  el.innerHTML = boxes.filter(b => isHex64(b.boxId)).map(b => {
+    try {
+      const p = sdk.parseLockBox(b);
+      const tokStr = p.tokens.length ? p.tokens.map(t => labelToken(t.tokenId, t.amount)).join(", ") : `${formatUnits(p.valueNano, 9)} ERG only`;
+      const rem = STATE.ergoHeight ? (p.btcDeadline - STATE.ergoHeight) : null;
+      const minSafe = Math.max(24, p.minConfs * 6 + 12);
+      const expired = rem !== null && rem <= 0;
+      const stBadge = expired
+        ? `<span class="pill fail">EXPIRED · 0-ERG FALLBACK READY (2b)</span>`
+        : `<span class="pill pass">STATE 2 · CASH LOCKED (${rem !== null ? rem + " blks left" : "active"})</span>`;
+      const cutoffWarn = rem !== null && rem > 0 && rem < minSafe
+        ? `<br /><span style="color:#fde047;">⚠ Past operational BTC-send cutoff (&lt; ${minSafe} Ergo blocks left for ${p.minConfs} BTC confs before #${p.btcDeadline}).</span>` : "";
+      const id = b.boxId.toLowerCase();
+      return `<div class="order-card">
+        <div class="order-head">${stBadge}<strong>${escHtml(tokStr)}</strong></div>
+        <div class="mono-sm">boxId: ${escHtml(id)}</div>
+        <div style="font-size:12.5px;margin-top:6px;">
+          BTC: <strong>${(Number(p.minSats)/1e8).toFixed(8)} BTC</strong> (${escHtml(p.minSats)} sats, ${p.minConfs} confs, minBtcH &ge; #${p.minBtcHeight})<br />
+          Target: <code>${escHtml(sdk.classifyScriptPubKey(p.expectedBtcSpkHex))}</code> <code>${escHtml(p.expectedBtcSpkHex.slice(0,22))}...</code><br />
+          <span style="color:var(--muted);">Deadline: #${p.btcDeadline} · ERG Buffer: ${escHtml(formatUnits(p.valueNano, 9))} ERG</span>${cutoffWarn}
+        </div>
+        <div class="btn-row" style="margin:8px 0 0;">
+          <button class="btn secondary sm" data-action="verify" data-box-id="${id}">Verify Pre-Cash</button>
+          <button class="btn sm" data-action="spv" data-box-id="${id}">SPV Unlock (2a)</button>
+          <button class="btn green sm" data-action="claim" data-box-id="${id}">0-ERG Claim (2b)</button>
+          <button class="btn secondary sm" data-action="coop" data-box-id="${id}">Coop (2c)</button>
+        </div>
+      </div>`;
+    } catch (_) {
+      return `<div class="order-card"><span class="pill fail">Unparseable lock ${escHtml(b.boxId.slice(0,12))}...</span></div>`;
+    }
+  }).join("");
+}
+
+// Delegated event listener (zero inline JS handlers on API-sourced box IDs!)
+document.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-action][data-box-id]");
+  if (!btn) return;
+  const act = btn.getAttribute("data-action");
+  const id = btn.getAttribute("data-box-id");
+  if (!isHex64(id)) return;
+  const tabs = document.querySelectorAll(".tab-btn");
+  if (act === "verify") { document.getElementById("v-box-id").value = id; showTab("buyer", tabs[1]); }
+  else if (act === "take") { document.getElementById("b-take-box-id").value = id; showTab("buyer", tabs[1]); }
+  else if (act === "claim") { document.getElementById("b-claim-box-id").value = id; showTab("buyer", tabs[1]); }
+  else if (act === "coop" || act === "unwind") { document.getElementById("b-coop-box-id").value = id; showTab("buyer", tabs[1]); }
+  else if (act === "manage") { document.getElementById("s-mgr-box-id").value = id; showTab("seller", tabs[2]); }
+  else if (act === "spv") { document.getElementById("s-spv-box-id").value = id; showTab("seller", tabs[2]); }
+});
+
+// --- Live Bitcoin Mainnet Address Validator ---
+function previewBtcAddress(inputId, hintId) {
+  const val = document.getElementById(inputId).value.trim();
+  const el = document.getElementById(hintId);
+  if (!val) { el.textContent = ""; return; }
+  try {
+    const d = window.ErgoBtcOnrampSdk.decodeBitcoinAddressToScriptPubKey(val);
+    el.innerHTML = `<span style="color:#86efac;">✔ ${escHtml(d.type)} (${escHtml(d.network)}, ${d.bytes} B) → ${escHtml(d.scriptPubKeyHex)}</span>`;
+  } catch (e) {
+    el.innerHTML = `<span style="color:#fca5a5;">✘ ${escHtml(e.message)}</span>`;
+  }
+}
+
+// --- Buyer Desk Actions (Always Refreshes Live State First!) ---
+async function runBuyerVerifier() {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const outEl = document.getElementById("verify-result");
+  outEl.innerHTML = `<div class="callout">Syncing live height, Relay tip, spend status &amp; active locks...</div>`;
+  try {
+    await syncRelayAndHeight();
+    const boxId = document.getElementById("v-box-id").value.trim();
+    const box = await fetchBoxWithStatus(boxId, STATE.apiBase);
+
+    const ergoAddr = document.getElementById("v-ergo-addr").value.trim();
+    const buyerDec = ergoAddr ? sdk.decodeErgoAddress(ergoAddr) : null;
+    if (buyerDec && buyerDec.network !== STATE.network) {
+      throw new Error(`Buyer Ergo address is on ${buyerDec.network.toUpperCase()}, expected ${STATE.network.toUpperCase()}`);
+    }
+    const expectedBtcAddress = document.getElementById("v-btc-addr").value.trim();
+    const minSatsVal = document.getElementById("v-min-sats").value.trim();
+    const maxRem = Number(document.getElementById("v-max-rem").value || 288);
+    const tokId = document.getElementById("v-tok-id").value.trim() || undefined;
+    const tokAmt = document.getElementById("v-tok-amt").value.trim() || "1";
+
+    // Check active locks on this relay for concurrent BTC destination collision!
+    let activeLockSpks = [];
+    try {
+      const lockHex = sdk.onrampLockErgoTreeHex(STATE.relayNft);
+      const lockP2s = sdk.encodeErgoP2S(lockHex, STATE.network);
+      const active = await fetchUnspentByContract(sdk.ONRAMP_LOCK_TEMPLATE_HASH, lockHex, lockP2s, STATE.apiBase);
+      activeLockSpks = active.map(b => {
+        try { return { boxId: b.boxId, spkHex: sdk.parseLockBox(b).expectedBtcSpkHex }; } catch (_) { return null; }
+      }).filter(Boolean);
+    } catch (_) {}
+
+    const res = sdk.verifyLockBoxForBuyer(box, {
+      relayNftHex: STATE.relayNft,
+      buyerErgoTreeHex: buyerDec ? buyerDec.ergoTreeHex : undefined,
+      expectedBtcAddress,
+      minSats: minSatsVal ? BigInt(minSatsVal) : undefined,
+      maxRemainingBlocks: maxRem,
+      collateralTokenId: tokId,
+      minCollateralRaw: tokId ? BigInt(tokAmt) : undefined,
+      currentBtcTipHeight: STATE.relayBtcTip,
+      currentErgoHeight: STATE.ergoHeight,
+      activeLockSpks
+    });
+
+    const banner = res.ok
+      ? `<div class="callout ok"><strong>✔ ALL ${res.checks.length} ON-CHAIN INVARIANTS VERIFIED!</strong> Box is confirmed, currently unspent, and cryptographically bound to BOTH your R9 payout hash AND your R7 coop-release key.</div>`
+      : `<div class="callout bad"><strong>✘ DO NOT PAY CASH — VERIFICATION FAILED!</strong> One or more critical invariants failed below.</div>`;
+
+    const rows = res.checks.map(c => `
+      <div class="check-row">
+        <span class="pill ${c.ok ? "pass" : "fail"}">${c.ok ? "PASS" : "FAIL"}</span>
+        <div><strong>${escHtml(c.label)}</strong><div class="mono-sm">${escHtml(c.detail)}</div></div>
+      </div>`).join("");
+    outEl.innerHTML = banner + rows;
+  } catch (e) {
+    outEl.innerHTML = `<div class="callout bad">Verification error: ${escHtml(e.message)}</div>`;
+  }
+}
+
+async function runBuyerTakeOffer(signAndSend) {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const log = document.getElementById("b-take-log");
+  try {
+    await refreshWalletUtxos();
+    await syncRelayAndHeight();
+    if (!STATE.relayBox) throw new Error("Live Relay box not found on " + STATE.network + " — verify Relay Singleton NFT ID.");
+    const offerBox = await fetchBoxWithStatus(document.getElementById("b-take-box-id").value.trim(), STATE.apiBase);
+    if (!offerBox.isUnspent) throw new Error("Offer box is already spent!");
+    const btcAddr = document.getElementById("b-take-btc-addr").value.trim();
+    const eip12 = sdk.buildBuyerTakeOfferEip12({
+      relayNftHex: STATE.relayNft,
+      offerBox,
+      relayDataBox: STATE.relayBox,
+      buyerUtxos: STATE.wallet.utxos,
+      buyerErgoTreeHex: STATE.wallet.ergoTreeHex,
+      buyerPkHex: STATE.wallet.pubKeyHex,
+      buyerBtcAddress: btcAddr,
+      creationHeight: STATE.ergoHeight
+    });
+    if (!signAndSend) {
+      log.textContent = JSON.stringify(eip12, null, 2);
+      return;
+    }
+    log.textContent = "Awaiting Nautilus signature for 0b BuyerTakeOffer...";
+    const signed = await STATE.wallet.ergo.sign_tx(eip12);
+    const txId = await STATE.wallet.ergo.submit_tx(signed);
+    setTxResult(log, "✔ Broadcasted 0b BuyerTakeOffer!", txId);
+  } catch (e) {
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+async function runZeroErgFallbackClaim(broadcast) {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const log = document.getElementById("b-claim-log");
+  try {
+    const h = (await fetchHeight(STATE.apiBase)).height;
+    STATE.ergoHeight = h;
+    document.getElementById("st-ergo-h").textContent = "#" + h.toLocaleString();
+    const lockBox = await fetchBoxWithStatus(document.getElementById("b-claim-box-id").value.trim(), STATE.apiBase);
+    if (!lockBox.isUnspent) throw new Error("Lock box is already spent in tx " + lockBox.spentTransactionId);
+    const buyerAddr = document.getElementById("b-claim-ergo-addr").value.trim();
+    const buyerDec = sdk.decodeErgoAddress(buyerAddr);
+    if (buyerDec.network !== STATE.network) throw new Error("Buyer Ergo address network mismatch!");
+    const parsed = sdk.parseLockBox(lockBox);
+    if (buyerDec.payHashHex !== parsed.buyerPropHashHex) {
+      throw new Error(`Address hash mismatch! Provided ${buyerDec.payHashHex.slice(0,14)}... != box R9 ${parsed.buyerPropHashHex.slice(0,14)}...`);
+    }
+    const built = sdk.buildNonDeliveryClaimTx({
+      lockBox,
+      buyerErgoTreeHex: buyerDec.ergoTreeHex,
+      creationHeight: h
+    });
+    if (!broadcast) {
+      log.textContent = `Mode: ${built.mode} (0 B Schnorr proof — lossless BigInt JSON, NO WALLET REQUIRED!)\n` + built.signedNodeTxJson;
+      return;
+    }
+    if (h < parsed.btcDeadline) {
+      throw new Error(`Too early! Fresh live Ergo height #${h} < btcDeadline #${parsed.btcDeadline} (${parsed.btcDeadline - h} blocks remaining).`);
+    }
+    log.textContent = "Broadcasting 0-ERG 0-B proof NonDeliveryCollateralClaim directly to " + STATE.apiBase + "...";
+    const txId = await submitSignedTxJson(built.signedNodeTxJson, STATE.apiBase);
+    setTxResult(log, "✔ Broadcasted 0-ERG Fallback Claim (0 B proof)!", txId);
+  } catch (e) {
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+async function runCoopInstantRelease() {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const log = document.getElementById("b-coop-log");
+  try {
+    await refreshWalletUtxos();
+    const h = (await fetchHeight(STATE.apiBase)).height;
+    const lockBox = await fetchBoxWithStatus(document.getElementById("b-coop-box-id").value.trim(), STATE.apiBase);
+    if (!lockBox.isUnspent) throw new Error("Lock box is already spent!");
+    const sellerDec = sdk.decodeErgoAddress(document.getElementById("b-coop-seller-addr").value.trim());
+    if (sellerDec.network !== STATE.network) throw new Error("Seller Ergo address network mismatch!");
+    const eip12 = sdk.buildCoopInstantReleaseEip12({
+      lockBox,
+      sellerErgoTreeHex: sellerDec.ergoTreeHex,
+      creationHeight: h
+    });
+    const signed = await STATE.wallet.ergo.sign_tx(eip12);
+    const txId = await STATE.wallet.ergo.submit_tx(signed);
+    setTxResult(log, "✔ Broadcasted 2c CoopInstantRelease!", txId);
+  } catch (e) {
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+async function runNoCashUnwind(useBuyerSig) {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const log = document.getElementById("b-coop-log");
+  try {
+    const h = (await fetchHeight(STATE.apiBase)).height;
+    const pendingBox = await fetchBoxWithStatus(document.getElementById("b-coop-box-id").value.trim(), STATE.apiBase);
+    if (!pendingBox.isUnspent) throw new Error("Pending box is already spent!");
+    const sellerDec = sdk.decodeErgoAddress(document.getElementById("b-coop-seller-addr").value.trim());
+    const buyerAddr = document.getElementById("b-coop-buyer-addr").value.trim();
+    const buyerDec = buyerAddr ? sdk.decodeErgoAddress(buyerAddr) : null;
+    const built = sdk.buildNoCashUnwindTx({
+      pendingBox,
+      sellerErgoTreeHex: sellerDec.ergoTreeHex,
+      buyerErgoTreeHex: buyerDec ? buyerDec.ergoTreeHex : undefined,
+      creationHeight: h
+    });
+    if (useBuyerSig) {
+      await refreshWalletUtxos();
+      const signed = await STATE.wallet.ergo.sign_tx(built.eip12);
+      const txId = await STATE.wallet.ergo.submit_tx(signed);
+      setTxResult(log, "✔ Broadcasted Early Buyer Cancel (1b)!", txId);
+    } else {
+      const txId = await submitSignedTxJson(built.signedNodeTxJson, STATE.apiBase);
+      setTxResult(log, "✔ Broadcasted Permissionless NoCashTimeout (1b · 0 B proof)!", txId);
+    }
+  } catch (e) {
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+// --- Seller / LP Desk Actions ---
+function toggleSellerModeFields() {
+  const mode = document.getElementById("s-mode").value;
+  document.getElementById("s-direct-fields").classList.toggle("hidden", mode !== "direct");
+  document.getElementById("s-offer-fields").classList.toggle("hidden", mode !== "offer");
+}
+
+function onTokenPresetChange() {
+  const p = document.getElementById("s-token-preset").value;
+  const M = window.ErgoBtcOnrampSdk.MAINNET_COLLATERAL_TOKENS;
+  const idEl = document.getElementById("s-token-id");
+  const decEl = document.getElementById("s-token-dec");
+  const amtEl = document.getElementById("s-token-human");
+  if (p === "rsBTC") {
+    idEl.value = STATE.network === "mainnet" ? M.rsBTC.tokenId : NET_DEFAULTS.testnet.tRsBtcId;
+    decEl.value = "8";
+    amtEl.value = "0.11705478";
+  } else if (p === "USE") {
+    idEl.value = STATE.network === "mainnet" ? M.USE.tokenId : NET_DEFAULTS.testnet.tUseId;
+    decEl.value = "3";
+    amtEl.value = "11500.000";
+  } else if (p === "erg_only") {
+    idEl.value = "";
+    decEl.value = "0";
+    amtEl.value = "0";
+  }
+  updateCollateralPreview();
+}
+
+function updateCollateralPreview() {
+  const M = window.ErgoBtcOnrampSdk.MAINNET_COLLATERAL_TOKENS;
+  const p = document.getElementById("s-token-preset").value;
+  const tokId = document.getElementById("s-token-id").value.trim().toLowerCase();
+  const hint = document.getElementById("s-collateral-hint");
+  const sats = BigInt(document.getElementById("s-min-sats").value || "0");
+  const minConfs = Number(document.getElementById("s-min-confs").value || 3);
+  const btcWin = Number(document.getElementById("s-btc-win").value || 72);
+  const minSafeMargin = Math.max(24, minConfs * 6 + 12);
+  const btc = (Number(sats) / 1e8).toFixed(8);
+  const dec = Number(document.getElementById("s-token-dec").value || 0);
+  try {
+    const raw = p === "erg_only" || !tokId ? 0n : parseUnitsStrict(document.getElementById("s-token-human").value, dec);
+    const marginWarn = btcWin < minSafeMargin
+      ? `<br /><span style="color:#fca5a5;">⚠ Window (${btcWin} blks) is shorter than recommended operational margin (${minSafeMargin} blks for ${minConfs} BTC confs)!</span>` : "";
+    const isKnownRsBtc = tokId === M.rsBTC.tokenId || tokId === NET_DEFAULTS.testnet.tRsBtcId;
+    const isKnownUse = tokId === M.USE.tokenId || tokId === NET_DEFAULTS.testnet.tUseId;
+    if (isKnownUse) {
+      hint.className = "callout warn";
+      hint.innerHTML = `<strong>USE Stablecoin Collateral:</strong> Locking <code>${escHtml(raw)}</code> raw units (${escHtml(document.getElementById("s-token-human").value)} ${tokId === M.USE.tokenId ? "USE" : "t-USE"}) against <strong>${btc} BTC</strong>. Locking <strong>110%–130%</strong> of fiat value reduces default incentive for moderate BTC moves, but does not eliminate extreme tail-move or stablecoin peg risks.${marginWarn}`;
+    } else if (isKnownRsBtc && raw === sats) {
+      hint.className = "callout ok";
+      hint.innerHTML = `<strong>Exact 1:1 Wrapped-BTC Collateral Match:</strong> Locking <code>${escHtml(raw)}</code> raw units (${btc} ${tokId === M.rsBTC.tokenId ? "rsBTC" : "t-rsBTC"}) against <strong>${btc} BTC</strong>. No price oracle needed (retains Rosen Bridge redemption/peg trust model).${marginWarn}`;
+    } else {
+      hint.className = "callout";
+      hint.innerHTML = `Locking <code>${escHtml(raw)}</code> raw units of <code>${escHtml(tokId ? tokId.slice(0,12) + "..." : "ERG buffer")}</code> against <strong>${btc} BTC</strong> (${minConfs} BTC confs; send BTC via standard tx with 1..16 ins/outs).${marginWarn}`;
+    }
+  } catch (e) {
+    hint.className = "callout bad";
+    hint.textContent = e.message;
+  }
+}
+
+async function runSellerCreate(signAndSend) {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const log = document.getElementById("s-create-log");
+  try {
+    await refreshWalletUtxos();
+    await syncRelayAndHeight();
+    if (!STATE.relayBox) throw new Error("Live Relay box not found on " + STATE.network + " — verify Relay Singleton NFT before locking funds.");
+    const mode = document.getElementById("s-mode").value;
+    const tokId = document.getElementById("s-token-id").value.trim() || null;
+    const dec = Number(document.getElementById("s-token-dec").value || 0);
+    const rawAmt = tokId ? parseUnitsStrict(document.getElementById("s-token-human").value, dec) : 0n;
+    const minSats = BigInt(document.getElementById("s-min-sats").value.trim());
+    const minConfs = Number(document.getElementById("s-min-confs").value || 3);
+    const baseErg = BigInt(document.getElementById("s-base-erg").value.trim());
+    const btcWin = Number(document.getElementById("s-btc-win").value || 72);
+    const h = STATE.ergoHeight;
+
+    let eip12;
+    if (mode === "direct") {
+      const buyerBtc = document.getElementById("s-buyer-btc").value.trim();
+      const buyerDec = sdk.decodeErgoAddress(document.getElementById("s-buyer-ergo").value.trim());
+      if (buyerDec.type !== "P2PK") throw new Error("Buyer Ergo address must be a standard P2PK address.");
+      if (buyerDec.network !== STATE.network) throw new Error("Buyer Ergo address network mismatch!");
+      const minBtcHeight = Number(document.getElementById("s-min-btc-h").value || 0);
+      eip12 = sdk.buildDirectCashLockEip12({
+        utxos: STATE.wallet.utxos,
+        relayNftHex: STATE.relayNft,
+        sellerErgoTreeHex: STATE.wallet.ergoTreeHex,
+        sellerPkHex: STATE.wallet.pubKeyHex,
+        buyerErgoTreeHex: buyerDec.ergoTreeHex,
+        buyerPkHex: buyerDec.pubKeyHex,
+        buyerBtcAddress: buyerBtc,
+        collateralTokenId: tokId,
+        collateralRawAmount: rawAmt,
+        sellerBaseErgNano: baseErg,
+        minSats,
+        minConfs,
+        minBtcHeight,
+        btcDeadline: h + btcWin,
+        creationHeight: h
+      });
+    } else {
+      const bondStr = document.getElementById("s-buyer-bond").value.trim();
+      eip12 = sdk.buildPostOfferEip12({
+        utxos: STATE.wallet.utxos,
+        relayNftHex: STATE.relayNft,
+        sellerErgoTreeHex: STATE.wallet.ergoTreeHex,
+        sellerPkHex: STATE.wallet.pubKeyHex,
+        collateralTokenId: tokId,
+        collateralRawAmount: rawAmt,
+        sellerBaseErgNano: baseErg,
+        minSats,
+        minConfs,
+        buyerBondNano: bondStr === "" ? 0n : BigInt(bondStr),
+        cashWindowBlocks: Number(document.getElementById("s-cash-win").value || 36),
+        btcWindowBlocks: btcWin,
+        creationHeight: h
+      });
+    }
+
+    if (!signAndSend) {
+      log.textContent = JSON.stringify(eip12, null, 2);
+      return;
+    }
+    log.textContent = "Awaiting Nautilus signature...";
+    const signed = await STATE.wallet.ergo.sign_tx(eip12);
+    const txId = await STATE.wallet.ergo.submit_tx(signed);
+    setTxResult(log, `✔ Broadcasted ${mode === "direct" ? "Mode 1 CashToBtcOnrampLock" : "Mode 2 OPEN_OFFER"}!`, txId);
+  } catch (e) {
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+async function runSellerConfirmCash() {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const log = document.getElementById("s-mgr-log");
+  try {
+    await refreshWalletUtxos();
+    const h = (await fetchHeight(STATE.apiBase)).height;
+    const pendingBox = await fetchBoxWithStatus(document.getElementById("s-mgr-box-id").value.trim(), STATE.apiBase);
+    if (!pendingBox.isUnspent) throw new Error("Pending box is already spent!");
+    const buyerAddr = document.getElementById("s-mgr-buyer-addr").value.trim();
+    const buyerDec = buyerAddr ? sdk.decodeErgoAddress(buyerAddr) : null;
+    const eip12 = sdk.buildSellerConfirmCashEip12({
+      pendingBox,
+      relayNftHex: STATE.relayNft,
+      sellerFeeUtxos: STATE.wallet.utxos,
+      sellerErgoTreeHex: STATE.wallet.ergoTreeHex,
+      buyerErgoTreeHex: buyerDec ? buyerDec.ergoTreeHex : undefined,
+      creationHeight: h
+    });
+    const signed = await STATE.wallet.ergo.sign_tx(eip12);
+    const txId = await STATE.wallet.ergo.submit_tx(signed);
+    setTxResult(log, "✔ Broadcasted 1a SellerConfirmCash (Bond Refunded + Collateral Locked)!", txId);
+  } catch (e) {
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+async function runSellerCancelOffer() {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const log = document.getElementById("s-mgr-log");
+  try {
+    await refreshWalletUtxos();
+    const h = (await fetchHeight(STATE.apiBase)).height;
+    const offerBox = await fetchBoxWithStatus(document.getElementById("s-mgr-box-id").value.trim(), STATE.apiBase);
+    if (!offerBox.isUnspent) throw new Error("Offer box is already spent!");
+    const eip12 = sdk.buildSellerCancelOfferEip12(offerBox, STATE.wallet.ergoTreeHex, h);
+    const signed = await STATE.wallet.ergo.sign_tx(eip12);
+    const txId = await STATE.wallet.ergo.submit_tx(signed);
+    setTxResult(log, "✔ Broadcasted 0a SellerCancelOffer!", txId);
+  } catch (e) {
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+/**
+ * Reconstructs the exact live Relay AVL+ history from on-chain Relay NFT boxes,
+ * VERIFIES `reconstructedDigest === liveRelayBox.R8 digest` bit-for-bit,
+ * and ONLY THEN builds the 0 B proof 2a SpvBtcDeliveryUnlock transaction!
+ */
+async function runSpvUnlock(broadcast) {
+  const sdk = window.ErgoBtcOnrampSdk;
+  const spv = window.ErgoBtcSpvSdk;
+  const log = document.getElementById("s-spv-log");
+  try {
+    if (broadcast) {
+      if (!STATE.preparedSpvUnlock) throw new Error("Build & verify the live Relay SPV proof first (Step 1).");
+      const curH = (await fetchHeight(STATE.apiBase)).height;
+      if (curH >= STATE.preparedSpvUnlock.btcDeadline) {
+        throw new Error(`Lock expired! Live height #${curH} >= btcDeadline #${STATE.preparedSpvUnlock.btcDeadline}.`);
+      }
+      log.textContent = "Broadcasting verified 0 B proof SpvBtcDeliveryUnlock directly to " + STATE.apiBase + "...";
+      const txId = await submitSignedTxJson(STATE.preparedSpvUnlock.signedNodeTxJson, STATE.apiBase);
+      setTxResult(log, "✔ Broadcasted 2a SpvBtcDeliveryUnlock (0 B proof, 100% collateral unlocked)!", txId);
+      return;
+    }
+
+    await syncRelayAndHeight();
+    if (!STATE.relayBox) throw new Error("Live Relay box not found on " + STATE.network + " — verify Relay Singleton NFT.");
+    const lockBox = await fetchBoxWithStatus(document.getElementById("s-spv-box-id").value.trim(), STATE.apiBase);
+    if (!lockBox.isUnspent) throw new Error("Lock box is already spent in tx " + lockBox.spentTransactionId);
+    const parsedLock = sdk.parseLockBox(lockBox);
+    if (STATE.ergoHeight >= parsedLock.btcDeadline) {
+      throw new Error(`Settlement deadline passed! Live Ergo height #${STATE.ergoHeight} >= btcDeadline #${parsedLock.btcDeadline}`);
+    }
+
+    const btcTxid = document.getElementById("s-spv-btc-txid").value.trim().toLowerCase();
+    const sellerAddr = document.getElementById("s-spv-seller-addr").value.trim();
+    const sellerDec = sdk.decodeErgoAddress(sellerAddr);
+    if (sellerDec.network !== STATE.network) throw new Error("Seller Ergo address network mismatch!");
+    if (sellerDec.payHashHex !== parsedLock.sellerPropHashHex) {
+      throw new Error("Seller payout address hash does not match lock box R8.");
+    }
+
+    log.textContent = `Fetching Bitcoin Mainnet tx ${btcTxid} & verifying against live Relay #${STATE.relayBtcTip}...`;
+    const btcData = await spv.fetchLiveBtcTxData(btcTxid);
+    const voutIn = document.getElementById("s-spv-vout").value.trim();
+    let voutIdx = voutIn === "" ? -1 : Number(voutIn);
+    const probe = await spv.buildProofBundleFromData(btcData, voutIdx >= 0 ? voutIdx : 0);
+    if (!probe.escrowCompatible) {
+      throw new Error(`Bitcoin tx exceeds on-chain parser bounds (in=${probe.inCnt}, out=${probe.outCnt}, depth=${probe.merkleDepth}, bytes=${probe.strippedTxBytes}) — must be 1..16 ins/outs, depth <= 16, != 64 B!`);
+    }
+    if (voutIdx < 0) {
+      const match = probe.outputs.find(o => o.scriptPubKeyHex === parsedLock.expectedBtcSpkHex && o.satoshis >= parsedLock.minSats);
+      if (!match) throw new Error("No vout in this Bitcoin tx matches R4 scriptPubKey & minSats!");
+      voutIdx = match.vout;
+    }
+    const bundle = voutIdx === 0 ? probe : await spv.buildProofBundleFromData(btcData, voutIdx);
+    if (bundle.chosenVout.scriptPubKeyHex !== parsedLock.expectedBtcSpkHex) {
+      throw new Error(`vout=${voutIdx} scriptPubKey mismatch! Got ${bundle.chosenVout.scriptPubKeyHex}, expected ${parsedLock.expectedBtcSpkHex}`);
+    }
+    if (bundle.chosenVout.satoshis < parsedLock.minSats) {
+      throw new Error(`vout=${voutIdx} satoshis ${bundle.chosenVout.satoshis} < required minSats ${parsedLock.minSats}`);
+    }
+    if (bundle.blockHeight < parsedLock.minBtcHeight) {
+      throw new Error(`Replay blocked! BTC block #${bundle.blockHeight} < minBtcHeight #${parsedLock.minBtcHeight}`);
+    }
+    const needTip = bundle.blockHeight + parsedLock.minConfs - 1;
+    if (STATE.relayBtcTip < needTip) {
+      throw new Error(`Live Relay is behind! Relay tip is BTC #${STATE.relayBtcTip}, but ${parsedLock.minConfs} confirmations for BTC #${bundle.blockHeight} require Relay tip >= #${needTip}. Advance the BitcoinHeaderRelay first!`);
+    }
+
+    // Reconstruct the live Relay's ACTUAL AVL+ tree from its genesis box and verify digest === liveRelayBox.R8!
+    log.textContent = `Reconstructing live Relay AVL+ history to verify exact R8 digest match against ${STATE.relayBox.boxId.slice(0, 12)}...`;
+    const relayHistory = await fetchAllByTokenId(STATE.relayNft, STATE.apiBase);
+    if (!relayHistory.length) throw new Error("Could not fetch Relay NFT box history to verify R8 AVL digest.");
+    const parsedHistory = relayHistory.map(b => {
+      const r5 = sdk.decodeLongArrayConst(b.additionalRegisters.R5);
+      return { box: b, height: Number(r5[0]) };
+    }).sort((a, b) => a.height - b.height);
+    const anchorHeight = parsedHistory[0].height;
+    const span = STATE.relayBtcTip - anchorHeight + 1;
+    if (span > 256) {
+      throw new Error(`Live Relay spans ${span} BTC blocks (${anchorHeight}..${STATE.relayBtcTip}); browser reconstruction is capped at 256 blocks — use an indexed AVL prover backend for deep relay histories.`);
+    }
+
+    const headersAscHex = [];
+    for (let hh = anchorHeight; hh <= STATE.relayBtcTip; hh++) {
+      const hashResp = await fetch(`https://blockstream.info/api/block-height/${hh}`);
+      if (!hashResp.ok) throw new Error(`Blockstream /block-height/${hh} -> HTTP ${hashResp.status}`);
+      const hHash = (await hashResp.text()).trim();
+      const hdrResp = await fetch(`https://blockstream.info/api/block/${hHash}/header`);
+      if (!hdrResp.ok) throw new Error(`Blockstream /block/${hHash}/header -> HTTP ${hdrResp.status}`);
+      headersAscHex.push((await hdrResp.text()).trim());
+    }
+    const anchorR7Hex = parsedHistory[0].box.additionalRegisters.R7;
+    const anchorWorkBytes = anchorR7Hex.startsWith("06") ? anchorR7Hex.slice(4) : null;
+    const anchorCumWork = anchorWorkBytes ? BigInt("0x" + anchorWorkBytes) : undefined;
+    const verifiedAvl = await sdk.buildVerifiedRelayLookupProof({
+      anchorHeight,
+      headersAscHex,
+      targetBtcHeight: bundle.blockHeight,
+      liveRelayR8Hex: STATE.relayBox.additionalRegisters.R8,
+      anchorCumWork
+    });
+
+    // Replace var3 lookupProof with the EXACT verified live Relay lookup proof!
+    const be64 = (v) => { let x = BigInt(v); const o = new Uint8Array(8); for (let i = 7; i >= 0; i--) { o[i] = Number(x & 0xffn); x >>= 8n; } return o; };
+    const metaAndLiveAvl = new Uint8Array(24 + verifiedAvl.lookupProof.length);
+    metaAndLiveAvl.set(be64(bundle.blockHeight), 0);
+    metaAndLiveAvl.set(be64(btcData.txIndex), 8);
+    metaAndLiveAvl.set(be64(voutIdx), 16);
+    metaAndLiveAvl.set(verifiedAvl.lookupProof, 24);
+    const verifiedBundle = {
+      ...bundle,
+      claimExtension: {
+        ...bundle.claimExtension,
+        "3": sdk.encodeByteArrayConst(metaAndLiveAvl)
+      }
+    };
+
+    const built = sdk.buildSpvUnlockTx({
+      lockBox,
+      relayDataBox: STATE.relayBox,
+      proofBundle: verifiedBundle,
+      sellerErgoTreeHex: sellerDec.ergoTreeHex,
+      creationHeight: STATE.ergoHeight
+    });
+    STATE.preparedSpvUnlock = { ...built, btcDeadline: parsedLock.btcDeadline };
+    document.getElementById("btn-broadcast-spv").disabled = false;
+    log.textContent =
+      `✔ LIVE RELAY R8 AVL DIGEST VERIFIED BIT-FOR-BIT & 0 B UNLOCK READY!\n` +
+      `  BTC Block    : #${bundle.blockHeight} (${bundle.blockHash}) · ${STATE.relayBtcTip - bundle.blockHeight + 1} confs on live Relay\n` +
+      `  Matched Out  : vout=${voutIdx}, ${bundle.chosenVout.satoshis} sats -> ${bundle.chosenVout.scriptPubKeyHex}\n` +
+      `  SegWit       : stripped=${bundle.isSegWit} (${bundle.strippedTxBytes} B) | CVE-12842 depth=${bundle.merkleDepth}\n` +
+      `  Relay Box    : ${STATE.relayBox.boxId} (anchor=#${anchorHeight}..tip=#${STATE.relayBtcTip})\n` +
+      `  R8 Digest    : ${verifiedAvl.digestHex} (EXACT MATCH ✔)\n` +
+      `  Mode         : ${built.mode} (1 input, 0 B proofBytes, lossless BigInt JSON!)\n\n` +
+      `Click "2. Broadcast 0 B SPV Unlock Directly" to execute on-chain!`;
+  } catch (e) {
+    STATE.preparedSpvUnlock = null;
+    document.getElementById("btn-broadcast-spv").disabled = true;
+    log.textContent = "ERROR: " + e.message;
+  }
+}
+
+// --- Boot ---
+window.addEventListener("DOMContentLoaded", () => {
+  onTokenPresetChange();
+  toggleSellerModeFields();
+  refreshContractAddresses();
+});
+</script>
+</body>
+</html>
