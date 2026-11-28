@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ergo Cash-to-BTC Secured Onramp — rsBTC / USE Collateral · Zero Oracle</title>
+  <title>Ergo Cash-to-BTC Secured Onramp — rsBTC / USE / SigUSD Collateral · Zero Oracle</title>
   <style>
     :root {
       --bg: #080d18;
@@ -154,7 +154,7 @@
     <div class="top-bar">
       <div class="badge-row">
         <span class="badge">Standalone Cash-to-BTC Onramp</span>
-        <span class="badge green">rsBTC / USE Collateral Fallback · Zero Oracle</span>
+        <span class="badge green">rsBTC / USE / SigUSD Collateral Fallback · Zero Oracle</span>
         <span class="badge blue">MINED LIVE · ERGO TESTNET BLOCK #671,615 (10/10 TXs)</span>
         <span class="badge warn" id="net-mode-badge">ERGO TESTNET (SAFE DEFAULT)</span>
       </div>
@@ -167,7 +167,7 @@
     <h1>Ergo Cash-to-BTC Secured Onramp</h1>
     <p class="sub">
       Standalone, zero-dependency P2P onramp desk from fiat cash to native Bitcoin secured by Ergo L1 collateral
-      (<strong><code>rsBTC</code></strong> or unfreezable <strong><code>USE</code></strong> stablecoin) and verified via Ergo's native on-chain <code>BitcoinHeaderRelay</code> — <strong>zero price oracle, zero bridge guards, zero custodian</strong>.
+      (<strong><code>rsBTC</code></strong>, unfreezable <strong><code>USE</code></strong>, <strong><code>SigUSD</code></strong>, or any Ergo native token) and verified via Ergo's native on-chain <code>BitcoinHeaderRelay</code> — <strong>zero price oracle, zero bridge guards, zero custodian</strong>.
       Works live on GitHub Pages or opened locally from disk.
     </p>
 
@@ -215,7 +215,7 @@
 <div class="tabs">
   <button class="tab-btn active" onclick="showTab('book', this)">1. Live Order Book &amp; Active Bonds</button>
   <button class="tab-btn" onclick="showTab('buyer', this)">2. Buyer — Verify Cash Bond, Take &amp; 0-ERG Claim</button>
-  <button class="tab-btn" onclick="showTab('seller', this)">3. Seller / LP — Lock rsBTC / USE &amp; SPV Unlock</button>
+  <button class="tab-btn" onclick="showTab('seller', this)">3. Seller / LP — Lock Collateral &amp; SPV Unlock</button>
   <button class="tab-btn" onclick="showTab('security', this)">4. Trust Boundaries, Audit &amp; Live Proofs</button>
 </div>
 
@@ -294,7 +294,7 @@
           </div>
           <div class="field">
             <label>Expected Collateral Token ID (optional)</label>
-            <input id="v-tok-id" type="text" placeholder="rsBTC or USE tokenId (blank = check any token)" />
+            <input id="v-tok-id" type="text" placeholder="rsBTC, USE, or SigUSD tokenId (blank = check any token)" />
           </div>
           <div class="field">
             <label>Expected Min Collateral Raw Units</label>
@@ -413,6 +413,7 @@
             <select id="s-token-preset" onchange="onTokenPresetChange()">
               <option value="rsBTC">rsBTC / t-rsBTC — Wrapped BTC (dec=8)</option>
               <option value="USE">USE / t-USE — Unfreezable DexyUSD (dec=3)</option>
+              <option value="SigUSD">SigUSD — SigmaUSD V2 Mainnet Stablecoin (dec=2)</option>
               <option value="custom">Custom Native Token ID</option>
               <option value="erg_only">ERG-Only Collateral (No Native Token)</option>
             </select>
@@ -568,7 +569,8 @@
           <tbody>
             <tr><td><strong><code>rsBTC</code> (Mainnet)</strong></td><td><code>7a51950e5f548549ec1aa63ffdc38279505b11e7e803d01bcf8347e0123c88b0</code> (Rosen Bridge, <code>dec = 8</code>; subject to Rosen bridge peg/redemption assumptions)</td></tr>
             <tr><td><strong><code>USE</code> (Mainnet)</strong></td><td><code>a55b8735ed1a99e46c2c89f8994aacdf4b1109bdcf682f1e5b34479c6e392669</code> (DexyUSD, <code>dec = 3</code>; 110–130% reduces moderate BTC-move default risk, does not eliminate extreme tail moves)</td></tr>
-            <tr><td><code>BitcoinHeaderRelay</code></td><td>Tree <code>3,413 B</code> · Worst box <code>3,667 B / 4,096 B</code> · <code>0 ERROR</code> · Exact retarget <code>#32,256</code> + <code>SELF.R6</code> reorg MTP auth</td></tr>
+            <tr><td><strong><code>SigUSD</code> (Mainnet)</strong></td><td><code>03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04</code> (SigmaUSD V2, <code>dec = 2</code>; 110–130% recommended; subject to AgeUSD reserve-ratio &amp; peg dynamics)</td></tr>
+            <tr><td><code>BitcoinHeaderRelay</code></td><td>Tree <code>3,439 B</code> · Worst box <code>3,693 B / 4,096 B</code> · <code>0 ERROR</code> · Exact retarget <code>#32,256</code> + <code>SELF.R6</code> reorg MTP auth + future-time upper bound</td></tr>
             <tr><td><code>CashToBtcOnrampLock</code></td><td>Tree <code>3,104 B</code> · Worst box <code>3,437 B / 4,096 B</code> · <code>0 ERROR</code> · <code>INPUTS(0).id == SELF.id</code></td></tr>
             <tr><td><code>CashToBtcOnrampOffer</code></td><td>Tree <code>1,396 B</code> · Worst box <code>1,736 B / 4,096 B</code> · <code>0 ERROR, 0 WARNING</code> · Disjoint <code>1a/1b</code></td></tr>
           </tbody>
@@ -693,6 +695,7 @@ function labelToken(tokenId, rawAmt) {
   const M = window.ErgoBtcOnrampSdk.MAINNET_COLLATERAL_TOKENS;
   if (tid === M.rsBTC.tokenId) return `${formatUnits(BigInt(rawAmt), 8)} rsBTC`;
   if (tid === M.USE.tokenId) return `${formatUnits(BigInt(rawAmt), 3)} USE`;
+  if (tid === M.SigUSD.tokenId) return `${formatUnits(BigInt(rawAmt), 2)} SigUSD`;
   if (tid === NET_DEFAULTS.testnet.tRsBtcId) return `${formatUnits(BigInt(rawAmt), 8)} t-rsBTC`;
   if (tid === NET_DEFAULTS.testnet.tUseId) return `${formatUnits(BigInt(rawAmt), 3)} t-USE`;
   return `${rawAmt} raw (${tid.slice(0, 10)}...)`;
@@ -1352,6 +1355,10 @@ function onTokenPresetChange() {
     idEl.value = STATE.network === "mainnet" ? M.USE.tokenId : NET_DEFAULTS.testnet.tUseId;
     decEl.value = "3";
     amtEl.value = "11500.000";
+  } else if (p === "SigUSD") {
+    idEl.value = STATE.network === "mainnet" ? M.SigUSD.tokenId : "";
+    decEl.value = "2";
+    amtEl.value = "11500.00";
   } else if (p === "erg_only") {
     idEl.value = "";
     decEl.value = "0";
@@ -1377,7 +1384,14 @@ function updateCollateralPreview() {
       ? `<br /><span style="color:#fca5a5;">⚠ Window (${btcWin} blks) is shorter than recommended operational margin (${minSafeMargin} blks for ${minConfs} BTC confs)!</span>` : "";
     const isKnownRsBtc = tokId === M.rsBTC.tokenId || tokId === NET_DEFAULTS.testnet.tRsBtcId;
     const isKnownUse = tokId === M.USE.tokenId || tokId === NET_DEFAULTS.testnet.tUseId;
-    if (isKnownUse) {
+    const isKnownSigUsd = tokId === M.SigUSD.tokenId;
+    if (p === "SigUSD" && STATE.network !== "mainnet" && !tokId) {
+      hint.className = "callout warn";
+      hint.innerHTML = `<strong>SigUSD is a Mainnet Token (<code>03faf2cb…cbf04</code>, dec=2):</strong> Switch Network to <strong>Ergo Mainnet</strong> to auto-fill SigUSD, or paste any Testnet EIP-4 token ID above (the contract supports any native Ergo token identically).${marginWarn}`;
+    } else if (isKnownSigUsd) {
+      hint.className = "callout warn";
+      hint.innerHTML = `<strong>SigUSD Stablecoin Collateral (SigmaUSD V2):</strong> Locking <code>${escHtml(raw)}</code> raw units (${escHtml(document.getElementById("s-token-human").value)} SigUSD) against <strong>${btc} BTC</strong>. Locking <strong>110%–130%</strong> of fiat value reduces default incentive for moderate BTC moves (subject to SigmaUSD reserve-ratio &amp; peg dynamics).${marginWarn}`;
+    } else if (isKnownUse) {
       hint.className = "callout warn";
       hint.innerHTML = `<strong>USE Stablecoin Collateral:</strong> Locking <code>${escHtml(raw)}</code> raw units (${escHtml(document.getElementById("s-token-human").value)} ${tokId === M.USE.tokenId ? "USE" : "t-USE"}) against <strong>${btc} BTC</strong>. Locking <strong>110%–130%</strong> of fiat value reduces default incentive for moderate BTC moves, but does not eliminate extreme tail-move or stablecoin peg risks.${marginWarn}`;
     } else if (isKnownRsBtc && raw === sats) {

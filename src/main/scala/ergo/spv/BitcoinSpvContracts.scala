@@ -25,7 +25,8 @@ import sigmastate.interpreter.Interpreter.ScriptEnv
   *          - Exact 80-byte Bitcoin header format & double-SHA256 PoW (`hash <= target <= powLimit`)
   *          - Exact Bitcoin Core 2016-block difficulty retarget calculation (clamped `[302400, 4838400]` timespan,
   *            bijective canonical compact `nBits` truncation check) and strict mid-epoch immutability
-  *          - Exact Bitcoin Core MedianTimePast (`nTime > median(prev 11)`)
+  *          - Exact Bitcoin Core MedianTimePast (`nTime > median(prev 11)`) and future-time upper bound
+  *            (`nTime <= CONTEXT.preHeader.timestamp / 1000L + 10800L`: 2h Bitcoin Core rule + 1h Ergo header drift slack)
   *          - Exact overflow-free 256-bit Bitcoin Core chainwork `floor(2^256 / (target + 1))`
   *          - Strictly-greater-work fork reorg (`newWork > oldWork`, ties never switch!) with atomic orphan AVL removal
   *            for shorter higher-work reorgs
@@ -191,9 +192,11 @@ object BitcoinSpvContracts {
       |      }
       |
       |      if (reorgSetup._1._1) {
-      |        val revIdx = Coll(31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0)
-      |        val pos32  = Coll(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31)
-      |        val slots  = Coll(0, 1, 2, 3, 4, 5)
+      |        val revIdx         = Coll(31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0)
+      |        val pos32          = Coll(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31)
+      |        val slots          = Coll(0, 1, 2, 3, 4, 5)
+      |        // Bitcoin Core MAX_FUTURE_BLOCK_TIME (+7200s) + 3600s Ergo preHeader.timestamp skew slack
+      |        val maxAllowedTime = (CONTEXT.preHeader.timestamp / 1000L) + 10800L
       |
       |        val initAcc = (
       |          (true, reorgSetup._1._2),
@@ -232,6 +235,7 @@ object BitcoinSpvContracts {
       |            val nextH    = curH + 1L
       |            val prevOk   = prevH == curHash
       |            val mtpOk    = curWin.filter({ (ts: Long) => ts < nTime }).size > (curWin.size / 2)
+      |            val timeOk   = mtpOk && nTime <= maxAllowedTime
       |            val nBitsShapeOk =
       |              nb2 < 128L &&
       |              mant > 0L &&
@@ -240,7 +244,7 @@ object BitcoinSpvContracts {
       |
       |            val isRetarget = (nextH % 2016L) == 0L
       |
-      |            if (prevOk && mtpOk && nBitsShapeOk && (isRetarget || nBits == curNB)) {
+      |            if (prevOk && timeOk && nBitsShapeOk && (isRetarget || nBits == curNB)) {
       |              val startPos = 32 - nbExp
       |              val targetBE = pos32.map({ (p: Int) =>
       |                if (p == startPos) hdr(74)

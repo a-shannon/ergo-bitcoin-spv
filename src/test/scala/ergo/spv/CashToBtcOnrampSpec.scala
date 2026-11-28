@@ -259,6 +259,61 @@ class CashToBtcOnrampSpec extends AnyFunSuite {
   }
 
   // ===============================================================================================
+  // 2B. BITCOIN MAX_FUTURE_BLOCK_TIME UPPER BOUND (nTime <= preHeader.timestamp / 1000L + 10800L)
+  // ===============================================================================================
+  test("2b. BitcoinHeaderRelay rejects far-future nTime (4,000,000,000 & +10801s) and accepts exact +10800s boundary") {
+    val synLimit = BigInt("00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 16)
+    val easyBits = 0x2000ffffL
+    val relayNft = BitcoinWire.sha256("FUTURE_TIME_BOUND_NFT".getBytes("UTF-8"))
+    val (relayTree, _) = BitcoinSpvContracts.compileV6(BitcoinSpvContracts.BitcoinHeaderRelayScript, BitcoinSpvContracts.relayEnv(relayNft, powLimit = synLimit))
+    val tok: (TokenId, Long) = (Digest32Coll @@ relayNft.toColl, 1L)
+
+    val testErgoH = 1_900_001
+    val preSec    = preHeader(testErgoH).timestamp / 1000L
+    val maxTime   = preSec + 10800L
+
+    val g0 = BitcoinWire.mineSyntheticHeader(new Array[Byte](32), BitcoinWire.sha256("FT_G0".getBytes), preSec - 600L, easyBits, synLimit)
+    val wG = BitcoinWire.headerWork(BitcoinWire.decodeCompactTarget(easyBits, synLimit).get)
+
+    def tryAppendWithTime(nTime: Long): Boolean = {
+      val avl     = new BitcoinWire.BitcoinHeaderAvlProver()
+      val initAvl = avl.bootstrapAnchor(100, g0, wG)
+      val hdr     = BitcoinWire.mineSyntheticHeader(g0.hashInternal, BitcoinWire.sha256(s"FT_$nTime".getBytes), nTime, easyBits, synLimit)
+      val (postAvl, insProof) = avl.insertBatch(101, Seq(hdr -> (wG * 2))).get
+      val box = new ErgoBox(
+        OneErg, relayTree, Colls.fromItems(tok),
+        Map(
+          R4 -> ByteArrayConstant(g0.hashInternal),
+          R5 -> LongArrayConstant(Array(100L, easyBits, g0.nTime)),
+          R6 -> LongArrayConstant(Array(g0.nTime)),
+          R7 -> BigIntConstant(CBigInt(wG.bigInteger)),
+          R8 -> AvlTreeConstant(initAvl)
+        ), DummyTxId, 0.toShort, 1_900_000
+      )
+      val succ = new ErgoBoxCandidate(
+        OneErg, relayTree, testErgoH, Colls.fromItems(tok),
+        Map(
+          R4 -> ByteArrayConstant(hdr.hashInternal),
+          R5 -> LongArrayConstant(Array(101L, easyBits, g0.nTime)),
+          R6 -> LongArrayConstant(Array(g0.nTime, hdr.nTime)),
+          R7 -> BigIntConstant(CBigInt((wG * 2).bigInteger)),
+          R8 -> AvlTreeConstant(postAvl)
+        )
+      )
+      val ext = ContextExtension(Map(
+        0.toByte -> ByteArrayConstant(hdr.raw80),
+        1.toByte -> ByteArrayConstant(insProof),
+        2.toByte -> LongArrayConstant(Array(0L))
+      ))
+      verifyTx(IndexedSeq(box), 0, IndexedSeq(succ), testErgoH, ext)._1
+    }
+
+    assert(!tryAppendWithTime(4_000_000_000L), "Far-future nTime = 4,000,000,000 (year 2096) MUST be rejected!")
+    assert(!tryAppendWithTime(maxTime + 1L),   "nTime = preHeader.timestamp/1000 + 10801s MUST be rejected!")
+    assert(tryAppendWithTime(maxTime),         "Exact boundary nTime = preHeader.timestamp/1000 + 10800s MUST pass!")
+  }
+
+  // ===============================================================================================
   // 3. REORG MTP OVERLAP AUTHENTICATION + OFF-CHAIN AVL PROVER ORPHAN CLEANUP
   // ===============================================================================================
   test("3. Reorg rejects forged forkWin MTP timestamps against SELF.R6 & AVL prover cleans orphaned heights") {

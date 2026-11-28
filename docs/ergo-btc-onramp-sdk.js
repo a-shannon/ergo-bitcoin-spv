@@ -1,12 +1,12 @@
 /**
- * Ergo Standalone Cash-to-BTC Secured Onramp SDK (`rsBTC` / `USE` Collateral Fallback, Zero Oracle).
+ * Ergo Standalone Cash-to-BTC Secured Onramp SDK (`rsBTC` / `USE` / `SigUSD` Collateral Fallback, Zero Oracle).
  *
  * Zero external dependencies — runs natively in browsers (with Nautilus EIP-12) and Node.js.
  * Verified bit-for-bit against official Scala `sigma-state 6.0.3` (`treeVersion = 3`) in CI!
  *
  * Features:
- *   - Compiled Sigma v6 templates for `CashToBtcOnrampLock` (3,104 B) & `CashToBtcOnrampOffer` (1,389 B)
- *   - On-chain verified Mainnet token presets (`rsBTC` Rosen Bridge dec=8, `USE` DexyUSD dec=3)
+ *   - Compiled Sigma v6 templates for `CashToBtcOnrampLock` (3,104 B) & `CashToBtcOnrampOffer` (1,396 B)
+ *   - On-chain verified Mainnet token presets (`rsBTC` Rosen Bridge dec=8, `USE` DexyUSD dec=3, `SigUSD` SigmaUSD V2 dec=2)
  *   - Pure-JS Bitcoin Address <-> scriptPubKey codec:
  *       * Bech32  (BIP-173): `bc1q...` / `tb1q...` (P2WPKH 22 B, P2WSH 34 B)
  *       * Bech32m (BIP-350): `bc1p...` / `tb1p...` (Taproot P2TR 34 B)
@@ -51,6 +51,14 @@
       decimals: 3,
       recommendedCoveragePct: 115,
       note: "Unfreezable USD stablecoin — 110–130% over-collateralization recommended to remove BTC-upside default incentive."
+    },
+    SigUSD: {
+      symbol: "SigUSD",
+      name: "SigUSD (SigmaUSD V2 Stablecoin)",
+      tokenId: "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04",
+      decimals: 2,
+      recommendedCoveragePct: 115,
+      note: "Decentralized AgeUSD/SigmaUSD V2 USD stablecoin — 110–130% over-collateralization recommended; subject to SigmaUSD reserve-ratio and peg dynamics."
     }
   };
 
