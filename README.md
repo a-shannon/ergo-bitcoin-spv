@@ -48,6 +48,20 @@ Open the standalone, zero-dependency app at **[`a-shannon.github.io/ergo-bitcoin
 
 ---
 
+## ★ Live Blocks `#672,939` & `#672,943` Proofs — Hardened v2 `BitcoinHeaderRelay` (`nTime <= preHeader + 3h`)
+
+Verified live on `ergo-6.1.3` Testnet with the hardened v2 **`BitcoinHeaderRelay` (`3,439 B` ErgoTree)** enforcing `nTime <= CONTEXT.preHeader.timestamp / 1000L + 10800L` (including a live on-chain A/B test on the **exact same relay box** proving rejection of a PoW-valid year-2096 header `nTime = 4,000,000,000` and `0 B` acceptance of the normal-time control):
+
+| Step | Action | Mined Block | Sigma v6 Cost | Proof | Ergo Testnet TxId |
+| :--- | :--- | :---: | ---: | :---: | :--- |
+| **V2-SPV-1** | Mint Hardened v2 Relay (`5658ed76…364f`) @ Real BTC Genesis `#0` | `#672,939` | `403` | `56 B` | [`f274c714…f446bf`](https://testnet.ergoplatform.com/en/transactions/f274c714d49b6c224e50fae372d4b63ed8c7fc7d0a089efd039b11bdf2f446bf) |
+| **V2-SPV-2** | **Verify REAL BTC Mainnet `#1..#3` on Hardened v2 Relay (Permissionless)** | `#672,939` | **`3,588`** | **`0 B`** | [`2c1eb1b7…fc7694`](https://testnet.ergoplatform.com/en/transactions/2c1eb1b7177a9ee430af200c431335d2c71ecaf91b1cbe1baea4911205fc7694) |
+| **V2-AB-1** | Mint Hardened v2 Future-Time Probe Relay (`f00fc987…eccc`) | `#672,943` | `403` | `56 B` | [`66500ee7…423676`](https://testnet.ergoplatform.com/en/transactions/66500ee72079e92c99a450f10ff5ff928a060f68b4d774d785e7ef4499423676) |
+| **V2-AB-NEG** | **Live Attack: PoW-Valid Far-Future Header (`nTime = 4,000,000,000`)** | Rejected | Blocked | **`HTTP 400`** | Live `ergo-6.1.3` node rejected (`Scripts of all transaction inputs should pass verification`) |
+| **V2-AB-2** | **Live Control: PoW-Valid Normal-Time Append on Exact Same Box** | `#672,943` | **`1,539`** | **`0 B`** | [`9b29a743…ceca1f`](https://testnet.ergoplatform.com/en/transactions/9b29a74384cede5a2ef07ddf1c6e299b8630c127e144c701cd4d60071bceca1f) |
+
+---
+
 ## ★ Live Block `#671,615` Ergo Testnet Proofs — Complete Cash-to-BTC Onramp (`10 / 10` TXs Mined!)
 
 Executed live on `ergo-6.1.3` Testnet against **real modern Bitcoin Mainnet SegWit Block `#977,926`** (`txid cb360214…5e7f`, `0.11705478 BTC → bc1q0y356csjsefu3gtqe505he6p40a8dm7kd6ayht`, `22 B` P2WPKH, Merkle depth `7` paired coinbase), with real EIP-4 test tokens **`t-USE` (`46d68648…`, `dec=3`)** and **`t-rsBTC` (`b76de876…`, `dec=8`)**, and live hardened **`BitcoinHeaderRelay` NFT `8c075db6…056f`**:
